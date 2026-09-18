@@ -1,7 +1,14 @@
 name: Build Gophish Release
 on:
     release:
-        types: [created]
+        types: [created, published]
+    push:
+        tags:
+            - 'v*'
+    workflow_dispatch:
+
+permissions:
+    contents: write
 
 jobs:
     build:
@@ -36,17 +43,28 @@ jobs:
                       arch: '386'
         steps:
             - name: Set up Go
-              uses: actions/setup-go@v2
+              uses: actions/setup-go@v5
               with:
-                go-version: 1.22
+                go-version: '1.22'
             - if: matrix.os == 'ubuntu-latest'
               run: sudo apt-get update && sudo apt-get install -y gcc-multilib
+            - name: Determine Tag
+              shell: bash
+              run: |
+                TAG="${{ github.event.release.tag_name }}"
+                if [ -z "$TAG" ]; then
+                  TAG="${{ github.ref_name }}"
+                fi
+                if [ -z "$TAG" ]; then
+                  TAG="v0.12.1-i18n"
+                fi
+                echo "TAG_NAME=$TAG" >> $GITHUB_ENV
             - if: matrix.arch == '386'
-              run: echo "RELEASE=gophish-${{ github.event.release.tag_name }}-${{ matrix.releaseos }}-32bit" >> $GITHUB_ENV
+              shell: bash
+              run: echo "RELEASE=gophish-${{ env.TAG_NAME }}-${{ matrix.releaseos }}-32bit" >> $GITHUB_ENV
             - if: matrix.arch == 'amd64'
-              run: echo "RELEASE=gophish-${{ github.event.release.tag_name }}-${{ matrix.releaseos }}-64bit" >> $GITHUB_ENV
-            - if: matrix.os == 'windows-latest'
-              run: echo "RELEASE=gophish-${{ github.event.release.tag_name }}-${{ matrix.releaseos }}-64bit" | Out-File -FilePath $env:GITHUB_ENV -Append # https://github.com/actions/runner/issues/1636
+              shell: bash
+              run: echo "RELEASE=gophish-${{ env.TAG_NAME }}-${{ matrix.releaseos }}-64bit" >> $GITHUB_ENV
             - uses: actions/checkout@v4
             - name: Build ${{ matrix.goos }}/${{ matrix.arch }}
               run: go build -o ${{ matrix.bin }}
@@ -101,53 +119,51 @@ jobs:
                 name: releases
                 path: releases/*.zip
     
-    upload:
-        name: Upload to the Release
+    publish:
+        name: Publish Release
         runs-on: ubuntu-latest
         needs: package
         steps:
+            - uses: actions/checkout@v4
             - uses: actions/download-artifact@v4
               with:
                 name: releases
                 path: releases/
-            # I would love to use @actions/upload-release-asset, but they don't
-            # support wildcards in the asset path. Ref #9, #24, and #47
-            - name: Upload Archives to Release
-              env:
-                UPLOAD_URL: ${{ github.event.release.upload_url }}
-                API_HEADER: "Accept: application/vnd.github.v3+json"
-                AUTH_HEADER: "Authorization: token ${{ secrets.GITHUB_TOKEN }}"
+            - name: Determine Tag Name
+              id: get_tag
+              shell: bash
               run: |
-                UPLOAD_URL=$(echo -n $UPLOAD_URL | sed s/\{.*//g)
-                for FILE in releases/*
-                do
-                  echo "Uploading ${FILE}";
-                  curl \
-                    -H "${API_HEADER}" \
-                    -H "${AUTH_HEADER}" \
-                    -H "Content-Type: $(file -b --mime-type ${FILE})" \
-                    --data-binary "@${FILE}" \
-                    "${UPLOAD_URL}?name=$(basename ${FILE})";
-                done
-            - name: Generate SHA256 Hashes
-              env:
-                API_HEADER: "Accept: application/vnd.github.v3+json"
-                AUTH_HEADER: "Authorization: token ${{ secrets.GITHUB_TOKEN }}"
-                RELEASE_URL: ${{ github.event.release.url }}
+                TAG="${{ github.event.release.tag_name }}"
+                if [ -z "$TAG" ]; then
+                  TAG="${{ github.ref_name }}"
+                fi
+                if [ -z "$TAG" ]; then
+                  TAG="v0.12.1-i18n"
+                fi
+                echo "tag=$TAG" >> $GITHUB_OUTPUT
+            - name: Generate SHA256 Checksums
+              shell: bash
               run: |
-                HASH_TABLE="| SHA256 Hash | Filename |"
-                HASH_TABLE="${HASH_TABLE}\n|-----|-----|\n"
-                for FILE in releases/*
-                do
-                  FILENAME=$(basename ${FILE})
-                  HASH=$(sha256sum ${FILE} | cut -d ' ' -f 1)
-                  HASH_TABLE="${HASH_TABLE}|${HASH}|${FILENAME}|\n"
-                done
-                echo "${HASH_TABLE}"
-                curl \
-                  -XPATCH \
-                  -H "${API_HEADER}" \
-                  -H "${AUTH_HEADER}" \
-                  -H "Content-Type: application/json" \
-                  -d "{\"body\": \"${HASH_TABLE}\"}" \
-                  "${RELEASE_URL}";
+                cd releases
+                sha256sum *.zip > SHA256SUMS.txt
+                cat SHA256SUMS.txt
+            - name: Create or Update GitHub Release
+              uses: softprops/action-gh-release@v2
+              with:
+                tag_name: ${{ steps.get_tag.outputs.tag }}
+                name: "Gophish ${{ steps.get_tag.outputs.tag }} (Bilingual i18n 中英双语版)"
+                generate_release_notes: false
+                body: |
+                  ### Gophish 中英双语汉化发布版 (${{ steps.get_tag.outputs.tag }})
+
+                  本版本基于 Gophish v0.12.1，集成了完整的前端中英文无缝切换支持：
+                  - 🌐 支持全平台：Linux (64bit / 32bit)、Windows (64bit)、macOS (64bit)
+                  - 🈳 默认中文界面，支持右上角一键切换英文并记忆偏好
+                  - 🚀 解压即用，已内置最新汉化资源及预编译执行文件
+
+                  #### 文件校验 (SHA256) 见附件 SHA256SUMS.txt
+                files: |
+                  releases/*.zip
+                  releases/SHA256SUMS.txt
+              env:
+                GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
