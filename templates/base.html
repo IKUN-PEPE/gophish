@@ -44,6 +44,11 @@
             <div class="navbar-collapse collapse">
                 <ul class="nav navbar-nav navbar-right">
                     <li>
+                        <a href="javascript:void(0);" onclick="i18n.toggleLang();" id="lang-toggle-btn" class="btn btn-link" style="color: #cbd5e1; text-decoration: none; padding-top: 15px; padding-bottom: 15px;">
+                            <i class="fa fa-globe"></i> 中文 / En
+                        </a>
+                    </li>
+                    <li>
                         {{if .User}}
                         <div class="btn-group" id="navbar-dropdown">
                             <a class="btn btn-primary" href="/settings"><i class="fa fa-user"></i> {{.User.Username}}</a>
@@ -65,6 +70,7 @@
     {{template "body" .}}
     <!-- Placed at the end of the document so the pages load faster -->
     <script src="/js/dist/vendor.min.js"></script>
+    <script src="/js/dist/app/i18n.min.js"></script>
     <script src="/js/dist/app/gophish.min.js"></script>
     {{template "scripts" .}}
 </body>

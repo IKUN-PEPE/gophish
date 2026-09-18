@@ -13,13 +13,15 @@ var campaign = {}
 
 // Launch attempts to POST to /campaigns/
 function launch() {
+    var t = window.i18n ? function(k){ return window.i18n.t(k); } : function(k){ return k; };
     Swal.fire({
-        title: "Are you sure?",
-        text: "This will schedule the campaign to be launched.",
+        title: t("Are you sure?"),
+        text: t("This will schedule the campaign to be launched."),
         type: "question",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Launch",
+        confirmButtonText: t("Launch"),
+        cancelButtonText: t("Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -69,8 +71,8 @@ function launch() {
     }).then(function (result) {
         if (result.value){
             Swal.fire(
-                'Campaign Scheduled!',
-                'This campaign has been scheduled for launch!',
+                t('Campaign Scheduled!'),
+                t('This campaign has been scheduled for launch!'),
                 'success'
             );
         }

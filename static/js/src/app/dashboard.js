@@ -182,8 +182,9 @@ function generateStatsPieCharts(campaigns) {
             return true
         }
         status_label = statsMapping[status]
+        var display_title = window.i18n ? window.i18n.t(status_label) : status_label;
         stats_data.push({
-            name: status_label,
+            name: display_title,
             y: Math.floor((count / total) * 100),
             count: count
         })
@@ -193,7 +194,7 @@ function generateStatsPieCharts(campaigns) {
         })
         var stats_chart = renderPieChart({
             elemId: status + '_chart',
-            title: status_label,
+            title: display_title,
             name: status,
             data: stats_data,
             colors: [statuses[status_label].color, "#dddddd"]
@@ -226,7 +227,7 @@ function generateTimelineChart(campaigns) {
             type: 'areaspline'
         },
         title: {
-            text: 'Phishing Success Overview'
+            text: window.i18n ? window.i18n.t('Phishing Success Overview') : 'Phishing Success Overview'
         },
         xAxis: {
             type: 'datetime',
@@ -243,7 +244,7 @@ function generateTimelineChart(campaigns) {
             min: 0,
             max: 100,
             title: {
-                text: "% of Success"
+                text: window.i18n ? window.i18n.t('% of Success') : "% of Success"
             }
         },
         tooltip: {

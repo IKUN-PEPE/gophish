@@ -1,13 +1,13 @@
 {{define "body"}}
 <div class="col-sm-9 col-sm-offset-3 col-md-10 col-md-offset-2 main">
-    <h1 class="page-header">
+    <h1 class="page-header" data-i18n="Webhooks">
         {{.Title}}
     </h1>
     <div id="flashes" class="row"></div>
     <div class="row">
         <button type="button" class="btn btn-primary" id="new_button" data-toggle="modal" data-backdrop="static"
             data-webhook-id="-1" data-target="#modal">
-            <i class="fa fa-plus"></i> New Webhook</button>
+            <i class="fa fa-plus"></i> <span data-i18n="New Webhook">New Webhook</span></button>
     </div>
     &nbsp;
     <div id="loading">
@@ -17,9 +17,9 @@
         <table id="webhookTable" class="table" style="display:none;">
             <thead>
                 <tr>
-                    <th class="col-md-2 no-sort">Title</th>
-                    <th class="col-md-2 no-sort">Url</th>
-                    <th class="col-md-2 no-">Is active</th>
+                    <th class="col-md-2 no-sort" data-i18n="Title">Title</th>
+                    <th class="col-md-2 no-sort" data-i18n="Url">Url</th>
+                    <th class="col-md-2 no-" data-i18n="Is active">Is active</th>
                     <th class="col-md-2 no-sort"></th>
                 </tr>
             </thead>
@@ -37,36 +37,36 @@
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
-                <h4 class="modal-title" id="webhookModalLabel">Add or Edit Webhook</h4>
+                <h4 class="modal-title" id="webhookModalLabel" data-i18n="Add or Edit Webhook">Add or Edit Webhook</h4>
             </div>
             <div class="modal-body" id="modal_body">
                 <div class="row" id="modal.flashes"></div>
-                <label class="control-label" for="title">Name:</label>
+                <label class="control-label" for="title" data-i18n="Name">Name:</label>
                 <div class="form-group">
-                    <input type="text" class="form-control" placeholder="Name" id="name" required autofocus />
+                    <input type="text" class="form-control" placeholder="Name" data-i18n-placeholder="Name" id="name" required autofocus />
                 </div>
 
-                <label class="control-label" for="url">URL:</label>
+                <label class="control-label" for="url" data-i18n="URL">URL:</label>
                 <div class="form-group">
                     <input type="text" class="form-control" placeholder="https://example.com/webhook1" id="url" required />
                 </div>
 
-                <label class="control-label" for="secret">Secret:</label>
+                <label class="control-label" for="secret" data-i18n="Secret">Secret:</label>
                 <div class="form-group">
-                    <input type="text" class="form-control" placeholder="Secret" id="secret" required />
+                    <input type="text" class="form-control" placeholder="Secret" data-i18n-placeholder="Secret" id="secret" required />
                 </div>
 
                 <div class="checkbox checkbox-primary">
                     <input type="checkbox" id="is_active" value="true" />
-                    <label for="is_active">Is active <i class="fa fa-question-circle"
+                    <label for="is_active"><span data-i18n="Is active">Is active</span> <i class="fa fa-question-circle"
                             data-toggle="tooltip" data-placement="right"
                             title="Data is sent only to the active webhooks"></i>
                     </label>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-primary" id="modalSubmit">Save changes</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal" data-i18n="Close">Close</button>
+                <button type="button" class="btn btn-primary" id="modalSubmit" data-i18n="Save changes">Save changes</button>
             </div>
         </div>
     </div>

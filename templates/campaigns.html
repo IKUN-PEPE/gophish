@@ -1,7 +1,7 @@
 {{define "body"}}
 <div class="col-sm-9 col-sm-offset-3 col-md-10 col-md-offset-2 main">
     <div class="row">
-        <h1 class="page-header">
+        <h1 class="page-header" data-i18n="Campaigns">
             Campaigns
         </h1>
     </div>
@@ -9,15 +9,15 @@
     <div class="row">
         <button type="button" class="btn btn-primary" data-toggle="modal" data-backdrop="static" data-target="#modal"
             onclick="edit('new')">
-            <i class="fa fa-plus"></i> New Campaign</button>
+            <i class="fa fa-plus"></i> <span data-i18n="New Campaign">New Campaign</span></button>
     </div>
     &nbsp;
 
     <ul class="nav nav-tabs" role="tablist">
         <li class="active" role="activeCampaigns"><a href="#activeCampaigns" aria-controls="activeCampaigns" role="tab"
-                data-toggle="tab">Active Campaigns</a></li>
+                data-toggle="tab" data-i18n="Active Campaigns">Active Campaigns</a></li>
         <li role="archivedCampaigns"><a href="#archivedCampaigns" aria-controls="archivedCampaigns" role="tab"
-                data-toggle="tab">Archived Campaigns</a></li>
+                data-toggle="tab" data-i18n="Archived Campaigns">Archived Campaigns</a></li>
     </ul>
     </br>
     <div class="tab-content">
@@ -28,7 +28,7 @@
                 <i class="fa fa-spinner fa-spin fa-4x"></i>
             </div>
             <div id="emptyMessage" class="row" style="display:none;">
-                <div class="alert alert-info">
+                <div class="alert alert-info" data-i18n="No campaigns created yet. Let's create one!">
                     No campaigns created yet. Let's create one!
                 </div>
             </div>
@@ -36,9 +36,9 @@
                 <table id="campaignTable" class="table" style="display:none;">
                     <thead>
                         <tr>
-                            <th class="col-md-3">Name</th>
-                            <th class="col-md-4">Created Date</th>
-                            <th class="col-md-2">Status</th>
+                            <th class="col-md-3" data-i18n="Name">Name</th>
+                            <th class="col-md-4" data-i18n="Created Date">Created Date</th>
+                            <th class="col-md-2" data-i18n="Status">Status</th>
                             <th class="col-md-3 no-sort"></th>
                         </tr>
                     </thead>
@@ -51,7 +51,7 @@
             </br>
             <div id="emptyMessage" class="row" style="display:none;">
                 </br>
-                <div class="alert alert-info">
+                <div class="alert alert-info" data-i18n="No archived campaigns.">
                     No archived campaigns.
                 </div>
             </div>
@@ -59,9 +59,9 @@
                 <table id="campaignTableArchive" class="table" style="display:none;">
                     <thead>
                         <tr>
-                            <th class="col-md-3">Name</th>
-                            <th class="col-md-4">Created Date</th>
-                            <th class="col-md-2">Status</th>
+                            <th class="col-md-3" data-i18n="Name">Name</th>
+                            <th class="col-md-4" data-i18n="Created Date">Created Date</th>
+                            <th class="col-md-2" data-i18n="Status">Status</th>
                             <th class="col-md-3 no-sort"></th>
                         </tr>
                     </thead>
@@ -80,38 +80,38 @@
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close" onclick="dismiss()">
                     <span aria-hidden="true">&times;</span>
                 </button>
-                <h4 class="modal-title" id="campaignModalLabel">New Campaign</h4>
+                <h4 class="modal-title" id="campaignModalLabel" data-i18n="New Campaign">New Campaign</h4>
             </div>
             <div class="modal-body" id="modal_body">
                 <div class="row" id="modal.flashes"></div>
                 <div class="form-group">
-                    <label for="name">Name:</label>
-                    <input type="text" class="form-control" id="name" placeholder="Campaign name" autofocus>
-                    <label class="control-label" for="template">Email Template:</label>
+                    <label for="name" data-i18n="Name">Name:</label>
+                    <input type="text" class="form-control" id="name" placeholder="Campaign name" data-i18n-placeholder="Campaign name" autofocus>
+                    <label class="control-label" for="template" data-i18n="Email Template:">Email Template:</label>
                     <select class="form-control" placeholder="Template Name" id="template" />
                     <option></option>
                     </select>
-                    <label class="control-label" for="page">Landing Page:</label>
+                    <label class="control-label" for="page" data-i18n="Landing Page:">Landing Page:</label>
                     <select class="form-control" placeholder="Landing Page" id="page" />
                     <option></option>
                     </select>
-                    <label class="control-label" for="url">URL:
+                    <label class="control-label" for="url"><span data-i18n="URL">URL</span>:
                         <i class="fa fa-question-circle" data-toggle="tooltip" data-placement="right" title="Location of Gophish listener (must be reachable by targets!)"></i>
                     </label>
                     <input type="text" class="form-control" placeholder="http://192.168.1.1" id="url" />
                     <div class="row">
                         <div class="col-md-6">
-                            <label class="control-label" for="url">Launch Date </label>
+                            <label class="control-label" for="url" data-i18n="Launch Date">Launch Date </label>
                             <input type="text" class="form-control" id="launch_date" />
                         </div>
                         <div class="col-md-6">
-                            <label class="control-label" for="delay">Send Emails By (Optional)
+                            <label class="control-label" for="delay"><span data-i18n="Send Emails By (Optional)">Send Emails By (Optional)</span>
                                 <i class="fa fa-question-circle" data-toggle="tooltip" data-placement="right" title="If specified, Gophish will send emails evenly between the campaign launch and this date."></i>
                             </label>
                             <input type="text" class="form-control" id="send_by_date" autocomplete="random-data"/> <!--Chrome ignores autocomplete="off".-->
                         </div>
                     </div>
-                    <label class="control-label" for="profile">Sending Profile:</label>
+                    <label class="control-label" for="profile" data-i18n="Sending Profile:">Sending Profile:</label>
                     <div class="input-group">
                         <select class="form-control" placeholder="Sending Profile" id="profile" />
                         <option></option>
@@ -119,17 +119,17 @@
                         <span class="input-group-btn">
                             <button type="button" data-toggle="modal" data-backdrop="static" data-target="#sendTestEmailModal"
                                 class="btn btn-primary button">
-                                <i class="fa fa-envelope"></i> Send Test Email</button>
+                                <i class="fa fa-envelope"></i> <span data-i18n="Send Test Email">Send Test Email</span></button>
                         </span>
                     </div>
-                    <label class="control-label" for="users">Groups:</label>
+                    <label class="control-label" for="users" data-i18n="Groups:">Groups:</label>
                     <select class="form-control" id="users" multiple="multiple"></select>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-default" data-dismiss="modal" onclick="dismiss()">Close</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal" onclick="dismiss()" data-i18n="Close">Close</button>
                 <button type="button" id="launchButton" class="btn btn-primary" onclick="launch()">
-                    <i class="fa fa-rocket"></i> Launch Campaign</button>
+                    <i class="fa fa-rocket"></i> <span data-i18n="Launch Campaign">Launch Campaign</span></button>
             </div>
         </div>
     </div>
@@ -143,33 +143,33 @@
                 <button type="button" class="close" data-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
-                <h4 class="modal-title" id="sendTestEmailModalTitle">Send Test Email</h4>
+                <h4 class="modal-title" id="sendTestEmailModalTitle" data-i18n="Send Test Email">Send Test Email</h4>
             </div>
             <div class="modal-body">
                 <div class="row" id="sendTestEmailModal.flashes"></div>
                 <div class="row">
                     <div class="col-sm-12">
-                        <label class="control-label" for="to">Send Test Email to:</label>
+                        <label class="control-label" for="to" data-i18n="Send Test Email to:">Send Test Email to:</label>
                     </div>
                     <br>
                     <div class="col-sm-2">
-                        <input type="text" class="form-control" placeholder="First Name" name="to_first_name">
+                        <input type="text" class="form-control" placeholder="First Name" data-i18n-placeholder="First Name" name="to_first_name">
                     </div>
                     <div class="col-sm-2">
-                        <input type="text" class="form-control" placeholder="Last Name" name="to_last_name">
+                        <input type="text" class="form-control" placeholder="Last Name" data-i18n-placeholder="Last Name" name="to_last_name">
                     </div>
                     <div class="col-sm-4">
-                        <input type="email" class="form-control" placeholder="Email" name="to_email" required>
+                        <input type="email" class="form-control" placeholder="Email" data-i18n-placeholder="Email" name="to_email" required>
                     </div>
                     <div class="col-sm-4">
-                        <input type="text" class="form-control" placeholder="Position" name="to_position">
+                        <input type="text" class="form-control" placeholder="Position" data-i18n-placeholder="Position" name="to_position">
                     </div>
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" data-dismiss="modal" class="btn btn-default">Cancel</button>
+                <button type="button" data-dismiss="modal" class="btn btn-default" data-i18n="Cancel">Cancel</button>
                 <button type="button" class="btn btn-primary" id="sendTestModalSubmit" onclick="sendTestEmail()">
-                    <i class="fa fa-envelope"></i> Send</button>
+                    <i class="fa fa-envelope"></i> <span data-i18n="Send">Send</span></button>
             </div>
         </div>
     </div>

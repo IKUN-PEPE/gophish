@@ -1,29 +1,33 @@
 function errorFlash(message) {
+    var msg = window.i18n ? window.i18n.t(message) : message;
     $("#flashes").empty()
     $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + message + "</div>")
+        <i class=\"fa fa-exclamation-circle\"></i> " + msg + "</div>")
 }
 
 function successFlash(message) {
+    var msg = window.i18n ? window.i18n.t(message) : message;
     $("#flashes").empty()
     $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-success\">\
-        <i class=\"fa fa-check-circle\"></i> " + message + "</div>")
+        <i class=\"fa fa-check-circle\"></i> " + msg + "</div>")
 }
 
 // Fade message after n seconds
 function errorFlashFade(message, fade) {
+    var msg = window.i18n ? window.i18n.t(message) : message;
     $("#flashes").empty()
     $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + message + "</div>")
+        <i class=\"fa fa-exclamation-circle\"></i> " + msg + "</div>")
     setTimeout(function(){ 
         $("#flashes").empty() 
     }, fade * 1000);
 }
 // Fade message after n seconds
 function successFlashFade(message, fade) {  
+    var msg = window.i18n ? window.i18n.t(message) : message;
     $("#flashes").empty()
     $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-success\">\
-        <i class=\"fa fa-check-circle\"></i> " + message + "</div>")
+        <i class=\"fa fa-check-circle\"></i> " + msg + "</div>")
     setTimeout(function(){ 
         $("#flashes").empty() 
     }, fade * 1000);
@@ -31,8 +35,9 @@ function successFlashFade(message, fade) {
 }
 
 function modalError(message) {
+    var msg = window.i18n ? window.i18n.t(message) : message;
     $("#modal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + message + "</div>")
+        <i class=\"fa fa-exclamation-circle\"></i> " + msg + "</div>")
 }
 
 function query(endpoint, method, data, async) {

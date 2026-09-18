@@ -32,8 +32,13 @@
             <div class="navbar-collapse collapse">
                 <ul class="nav navbar-nav navbar-right">
                     <li>
+                        <a href="javascript:void(0);" onclick="i18n.toggleLang();" id="lang-toggle-btn" class="btn btn-link" style="color: #cbd5e1; text-decoration: none; padding-top: 15px; padding-bottom: 15px;">
+                            <i class="fa fa-globe"></i> 中文 / En
+                        </a>
+                    </li>
+                    <li>
                         <a id="login-button" href="/login">
-                            <button type="button" class="btn btn-primary">Login</button>
+                            <button type="button" class="btn btn-primary" data-i18n="Login">Login</button>
                         </a>
                     </li>
                 </ul>
@@ -43,16 +48,17 @@
     <div class="container">
         <form class="form-signin" action="" method="POST">
             <img id="logo" src="/images/logo_purple.png" />
-            <h2 class="form-signin-heading">Please sign in</h2>
+            <h2 class="form-signin-heading" data-i18n="Please sign in">Please sign in</h2>
             {{template "flashes" .Flashes}}
-            <input type="text" name="username" class="form-control top-input" placeholder="Username" required autofocus>
-            <input type="password" name="password" class="form-control bottom-input" placeholder="Password" autocomplete="off" required>
+            <input type="text" name="username" class="form-control top-input" placeholder="Username" data-i18n-placeholder="Username" required autofocus>
+            <input type="password" name="password" class="form-control bottom-input" placeholder="Password" data-i18n-placeholder="Password" autocomplete="off" required>
             <input type="hidden" name="csrf_token" value="{{.Token}}" />
-            <button class="btn btn-lg btn-primary btn-block" type="submit">Sign in</button>
+            <button class="btn btn-lg btn-primary btn-block" type="submit" data-i18n="Sign in">Sign in</button>
         </form>
     </div>
     <!-- Placed at the end of the document so the pages load faster -->
     <script src="/js/dist/vendor.min.js"></script>
+    <script src="/js/dist/app/i18n.min.js"></script>
 </body>
 
 </html>

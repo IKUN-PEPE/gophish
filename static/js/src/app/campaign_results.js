@@ -125,13 +125,15 @@ function dismiss() {
 
 // Deletes a campaign after prompting the user
 function deleteCampaign() {
+    var t = window.i18n ? function(k){ return window.i18n.t(k); } : function(k){ return k; };
     Swal.fire({
-        title: "Are you sure?",
-        text: "This will delete the campaign. This can't be undone!",
+        title: t("Are you sure?"),
+        text: t("This will delete the campaign. This can't be undone!"),
         type: "warning",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Delete Campaign",
+        confirmButtonText: t("Delete Campaign"),
+        cancelButtonText: t("Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -150,8 +152,8 @@ function deleteCampaign() {
     }).then(function (result) {
         if(result.value){
             Swal.fire(
-                'Campaign Deleted!',
-                'This campaign has been deleted!',
+                t('Campaign Deleted!'),
+                t('This campaign has been deleted!'),
                 'success'
             );
         }
@@ -163,13 +165,15 @@ function deleteCampaign() {
 
 // Completes a campaign after prompting the user
 function completeCampaign() {
+    var t = window.i18n ? function(k){ return window.i18n.t(k); } : function(k){ return k; };
     Swal.fire({
-        title: "Are you sure?",
-        text: "Gophish will stop processing events for this campaign",
+        title: t("Are you sure?"),
+        text: t("Gophish will stop processing events for this campaign"),
         type: "warning",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Complete Campaign",
+        confirmButtonText: t("Complete Campaign"),
+        cancelButtonText: t("Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -188,12 +192,12 @@ function completeCampaign() {
     }).then(function (result) {
         if (result.value){
             Swal.fire(
-                'Campaign Completed!',
-                'This campaign has been completed!',
+                t('Campaign Completed!'),
+                t('This campaign has been completed!'),
                 'success'
             );
             $('#complete_button')[0].disabled = true;
-            $('#complete_button').text('Completed!')
+            $('#complete_button').text(t('Completed!'))
             doPoll = false;
         }
     })
