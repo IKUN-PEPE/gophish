@@ -4,27 +4,27 @@ const StrengthMapping = {
     0: {
         class: 'danger',
         width: '10%',
-        status: 'Very Weak'
+        status: (window.i18n ? window.i18n.t('Very Weak') : 'Very Weak')
     },
     1: {
         class: 'danger',
         width: '25%',
-        status: 'Very Weak'
+        status: (window.i18n ? window.i18n.t('Very Weak') : 'Very Weak')
     },
     2: {
         class: 'warning',
         width: '50%',
-        status: 'Weak'
+        status: (window.i18n ? window.i18n.t('Weak') : 'Weak')
     },
     3: {
         class: 'success',
         width: '75%',
-        status: 'Good'
+        status: (window.i18n ? window.i18n.t('Good') : 'Good')
     },
     4: {
         class: 'success',
         width: '100%',
-        status: 'Very Good'
+        status: (window.i18n ? window.i18n.t('Very Good') : 'Very Good')
     }
 }
 

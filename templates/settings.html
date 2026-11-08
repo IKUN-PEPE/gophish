@@ -20,7 +20,7 @@
             <br />
             {{if .ModifySystem }}
             <div class="row">
-                <label class="col-sm-2 control-label form-label">Gophish version</label>
+                <label class="col-sm-2 control-label form-label" data-i18n="Gophish version">Gophish version</label>
                 <div class="col-md-6">
                     <label class="form-label">{{.Version}}</label>
                 </div>
@@ -97,7 +97,7 @@
             <form id="imapForm" >
             <br />
             <div class="row">
-                <div class="col-md-6" data-i18n="Enable Email Account Monitoring">
+                <div class="col-md-6" data-i18n="Monitor an IMAP account for emails reported by users.">
                     Monitor an IMAP account for emails reported by users.
                 </div>
              </div>
@@ -168,25 +168,25 @@
                 <div class="row">
                 <label for="folder" class="col-sm-2 control-label form-label" data-i18n="Folder:">Folder:</label>
                     <div class="col-md-6">
-                        <input type="text" id="folder" name="folder" placeholder="Leave blank for default of INBOX."
+                        <input type="text" id="folder" name="folder" placeholder="Leave blank for default of INBOX." data-i18n-placeholder="Leave blank for default of INBOX."
                             class="form-control" />
                     </div>
                 </div>
                 <br />
 
                 <div class="row">
-                    <label for="folder" class="col-sm-2 control-label form-label" data-toggle="tooltip" title="How often to check for new emails. 30 seconds minimum." data-i18n="Polling frequency:">Polling frequency:</label>
+                    <label for="folder" class="col-sm-2 control-label form-label" data-toggle="tooltip" title="How often to check for new emails. 30 seconds minimum." data-i18n-title="How often to check for new emails. 30 seconds minimum." data-i18n="Polling frequency:">Polling frequency:</label>
                         <div class="col-md-6">
-                            <input type="number" id="imapfreq" name="imapfreq" placeholder="Leave blank for default of every 60 seconds."
+                            <input type="number" id="imapfreq" name="imapfreq" placeholder="Leave blank for default of every 60 seconds." data-i18n-placeholder="Leave blank for default of every 60 seconds."
                                 class="form-control" />
                         </div>
                     </div>
                     <br />
         
                 <div class="row">
-                    <label for="restrictdomain" class="col-sm-2 control-label form-label" data-toggle="tooltip" title="Only check emails reported from the supplied domain." data-i18n="Restrict to domain:">Restrict to domain:</label>
+                    <label for="restrictdomain" class="col-sm-2 control-label form-label" data-toggle="tooltip" title="Only check emails reported from the supplied domain." data-i18n-title="Only check emails reported from the supplied domain." data-i18n="Restrict to domain:">Restrict to domain:</label>
                     <div class="col-md-6">
-                        <input type="text" id="restrictdomain" name="restrictdomain" placeholder="e.g. widgets.com. Leave blank for all domains."
+                        <input type="text" id="restrictdomain" name="restrictdomain" placeholder="e.g. widgets.com. Leave blank for all domains." data-i18n-placeholder="e.g. widgets.com. Leave blank for all domains."
                             class="form-control" />
                     </div>
                 </div>
@@ -204,7 +204,7 @@
                 <br />
 
                 <div class="row">
-                    <label for="deletecampaign" class="col-sm-2 control-label form-label" data-toggle="tooltip" title="Delete campaign emails after they've been reported." data-i18n="Delete campaigns emails:">Delete campaigns emails:</label>
+                    <label for="deletecampaign" class="col-sm-2 control-label form-label" data-toggle="tooltip" title="Delete campaign emails after they've been reported." data-i18n-title="Delete campaign emails after they've been reported." data-i18n="Delete campaigns emails:">Delete campaigns emails:</label>
                     <div class="col-md-6">
                         <div class="checkbox checkbox-primary">
                             <input id="deletecampaign" type="checkbox">
@@ -218,7 +218,7 @@
                 <div class="row" id="lastlogindiv">
                 <label for="lastlogin" class="col-sm-2 control-label form-label" data-i18n="Last succesful login:">Last succesful login:</label>
                 <div class="col-md-6">
-                    <input type="text" id="lastlogin" name="lastlogin" placeholder="Checking..." disabled
+                    <input type="text" id="lastlogin" name="lastlogin" placeholder="Checking..." data-i18n-placeholder="Checking..." disabled
                         class="form-control border-0" />
                     </div>
                 </div>

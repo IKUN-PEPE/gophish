@@ -26,12 +26,11 @@ function sendTestEmail() {
         }
     }
     btnHtml = $("#sendTestModalSubmit").html()
-    $("#sendTestModalSubmit").html('<i class="fa fa-spinner fa-spin"></i> Sending')
+    $("#sendTestModalSubmit").html('<i class="fa fa-spinner fa-spin"></i> ' + i18n.t("Sending"))
     // Send the test email
     api.send_test_email(test_email_request)
         .success(function (data) {
-            $("#sendTestEmailModal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-success\">\
-	    <i class=\"fa fa-check-circle\"></i> Email Sent!</div>")
+            $("#sendTestEmailModal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-success\"><i class=\"fa fa-check-circle\"></i> " + (window.i18n ? window.i18n.t("Email Sent!") : "Email Sent!") + "</div>");
             $("#sendTestModalSubmit").html(btnHtml)
         })
         .error(function (data) {
@@ -63,7 +62,7 @@ function save(idx) {
         profile.id = profiles[idx].id
         api.SMTPId.put(profile)
             .success(function (data) {
-                successFlash("Profile edited successfully!")
+                successFlash(i18n.t("Profile updated successfully!"))
                 load()
                 dismiss()
             })
@@ -74,7 +73,7 @@ function save(idx) {
         // Submit the profile
         api.SMTP.post(profile)
             .success(function (data) {
-                successFlash("Profile added successfully!")
+                successFlash(i18n.t("Profile added successfully!"))
                 load()
                 dismiss()
             })
@@ -99,18 +98,19 @@ function dismiss() {
 
 var dismissSendTestEmailModal = function () {
     $("#sendTestEmailModal\\.flashes").empty()
-    $("#sendTestModalSubmit").html("<i class='fa fa-envelope'></i> Send")
+    $("#sendTestModalSubmit").html("<i class='fa fa-envelope'></i> " + i18n.t("Send"))
 }
 
 
 var deleteProfile = function (idx) {
     Swal.fire({
-        title: "Are you sure?",
-        text: "This will delete the sending profile. This can't be undone!",
+        title: i18n.t("Are you sure?"),
+        text: i18n.t("This will delete the sending profile. This can't be undone!"),
         type: "warning",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Delete " + escapeHtml(profiles[idx].name),
+        confirmButtonText: i18n.t("Delete") + " " + escapeHtml(profiles[idx].name),
+        cancelButtonText: i18n.t("Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -228,7 +228,7 @@ function load() {
         })
         .error(function () {
             $("#loading").hide()
-            errorFlash("Error fetching profiles")
+            errorFlash(i18n.t("Error fetching profiles"))
         })
 }
 

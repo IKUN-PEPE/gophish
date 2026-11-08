@@ -4,7 +4,7 @@ let users = []
 const save = (id) => {
     // Validate that the passwords match
     if ($("#password").val() !== $("#confirm_password").val()) {
-        modalError("Passwords must match.")
+        modalError(i18n.t("Passwords must match."))
         return
     }
     let user = {
@@ -21,7 +21,7 @@ const save = (id) => {
         user.id = id
         api.userId.put(user)
             .success((data) => {
-                successFlash("User " + escapeHtml(user.username) + " updated successfully!")
+                successFlash(i18n.t("User updated successfully!"))
                 load()
                 dismiss()
                 $("#modal").modal('hide')
@@ -34,7 +34,7 @@ const save = (id) => {
         // to /user
         api.users.post(user)
             .success((data) => {
-                successFlash("User " + escapeHtml(user.username) + " registered successfully!")
+                successFlash(i18n.t("User added successfully!"))
                 load()
                 dismiss()
                 $("#modal").modal('hide')
@@ -62,11 +62,11 @@ const edit = (id) => {
     })
     $("#role").select2()
     if (id == -1) {
-        $("#userModalLabel").text("New User")
+        $("#userModalLabel").text(i18n.t("New User"))
         $("#role").val("user")
         $("#role").trigger("change")
     } else {
-        $("#userModalLabel").text("Edit User")
+        $("#userModalLabel").text(i18n.t("Edit User"))
         api.userId.get(id)
             .success((user) => {
                 $("#username").val(user.username)
@@ -79,7 +79,7 @@ const edit = (id) => {
                 }
             })
             .error(function () {
-                errorFlash("Error fetching user")
+                errorFlash(i18n.t("Error fetching user"))
             })
     }
 }
@@ -91,19 +91,20 @@ const deleteUser = (id) => {
     }
     if (user.username == "admin") {
         Swal.fire({
-            title: "Unable to Delete User",
-            text: "The user account " + escapeHtml(user.username) + " cannot be deleted.",
+            title: i18n.t("Unable to Delete User"),
+            text: i18n.t("The user account") + " " + escapeHtml(user.username) + " " + i18n.t("cannot be deleted."),
             type: "info"
         });
         return
     }
     Swal.fire({
-        title: "Are you sure?",
-        text: "This will delete the account for " + escapeHtml(user.username) + " as well as all of the objects they have created.\n\nThis can't be undone!",
+        title: i18n.t("Are you sure?"),
+        text: i18n.t("This will delete the user account") + " " + escapeHtml(user.username) + ".\n\n" + i18n.t("This can't be undone!"),
         type: "warning",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Delete",
+        confirmButtonText: i18n.t("Delete"),
+        cancelButtonText: i18n.t("Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -124,8 +125,8 @@ const deleteUser = (id) => {
     }).then(function (result) {
         if (result.value){
             Swal.fire(
-                'User Deleted!',
-                "The user account for " + escapeHtml(user.username) + " and all associated objects have been deleted!",
+                i18n.t('User Deleted!'),
+                i18n.t("This user has been deleted!"),
                 'success'
             );
         }
@@ -142,11 +143,12 @@ const impersonate = (id) => {
     }
     Swal.fire({
         title: "Are you sure?",
-        html: "You will be logged out of your account and logged in as <strong>" + escapeHtml(user.username) + "</strong>",
+        html: i18n.t("You will be logged out of your account and logged in as") + " <strong>" + escapeHtml(user.username) + "</strong>",
         type: "warning",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Swap User",
+        confirmButtonText: i18n.t("Swap User"),
+        cancelButtonText: i18n.t("Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -162,11 +164,11 @@ const impersonate = (id) => {
           }).then((response) => {
                 if (response.status == 200) {
                     Swal.fire({
-                        title: "Success!",
-                        html: "Successfully changed to user <strong>" + escapeHtml(user.username) + "</strong>.",
+                        title: i18n.t("Success!"),
+                        html: i18n.t("Successfully changed to user") + " <strong>" + escapeHtml(user.username) + "</strong>.",
                         type: "success",
                         showCancelButton: false,
-                        confirmButtonText: "Home",
+                        confirmButtonText: i18n.t("Home"),
                         allowOutsideClick: false,
                     }).then((result) => {
                         if (result.value) {
@@ -174,9 +176,9 @@ const impersonate = (id) => {
                         }});
                 } else {
                     Swal.fire({
-                        title: "Error!",
+                        title: i18n.t("Error"),
                         type: "error",
-                        html: "Failed to change to user <strong>" + escapeHtml(user.username) + "</strong>.",
+                        html: i18n.t("Failed to change to user") + " <strong>" + escapeHtml(user.username) + "</strong>.",
                         showCancelButton: false,
                     })
                 }
@@ -209,7 +211,7 @@ const load = () => {
                 }
                 userRows.push([
                     escapeHtml(user.username),
-                    escapeHtml(user.role.name),
+                    i18n.t(capitalize(user.role.name)),
                     lastlogin,
                     "<div class='pull-right'>\
                     <button class='btn btn-warning impersonate_button' data-user-id='" + user.id + "'>\
@@ -226,7 +228,7 @@ const load = () => {
             userTable.rows.add(userRows).draw();
         })
         .error(() => {
-            errorFlash("Error fetching users")
+            errorFlash(i18n.t("Error fetching users"))
         })
 }
 

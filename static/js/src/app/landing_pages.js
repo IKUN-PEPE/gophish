@@ -19,7 +19,7 @@ function save(idx) {
         page.id = pages[idx].id
         api.pageId.put(page)
             .success(function (data) {
-                successFlash("Page edited successfully!")
+                successFlash(i18n.t("Page updated successfully!"))
                 load()
                 dismiss()
             })
@@ -27,7 +27,7 @@ function save(idx) {
         // Submit the page
         api.pages.post(page)
             .success(function (data) {
-                successFlash("Page added successfully!")
+                successFlash(i18n.t("Page added successfully!"))
                 load()
                 dismiss()
             })
@@ -51,12 +51,13 @@ function dismiss() {
 
 var deletePage = function (idx) {
     Swal.fire({
-        title: "Are you sure?",
-        text: "This will delete the landing page. This can't be undone!",
+        title: i18n.t("Are you sure?"),
+        text: i18n.t("This will delete the landing page. This can't be undone!"),
         type: "warning",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Delete " + escapeHtml(pages[idx].name),
+        confirmButtonText: i18n.t("Delete") + " " + escapeHtml(pages[idx].name),
+        cancelButtonText: i18n.t("Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -74,8 +75,8 @@ var deletePage = function (idx) {
     }).then(function (result) {
         if (result.value){
             Swal.fire(
-                'Landing Page Deleted!',
-                'This landing page has been deleted!',
+                i18n.t('Landing Page Deleted!'),
+                i18n.t('This landing page has been deleted!'),
                 'success'
             );
         }
@@ -88,7 +89,7 @@ var deletePage = function (idx) {
 function importSite() {
     url = $("#url").val()
     if (!url) {
-        modalError("No URL Specified!")
+        modalError(i18n.t("No URL Specified!"))
     } else {
         api.clone_site({
                 url: url,
@@ -113,7 +114,7 @@ function edit(idx) {
     setupAutocomplete(CKEDITOR.instances["html_editor"])
     var page = {}
     if (idx != -1) {
-        $("#modalLabel").text("Edit Landing Page")
+        $("#modalLabel").text(i18n.t("Edit Landing Page"))
         page = pages[idx]
         $("#name").val(page.name)
         $("#html_editor").val(page.html)
@@ -125,7 +126,7 @@ function edit(idx) {
             $("#redirect_url").show()
         }
     } else {
-        $("#modalLabel").text("New Landing Page")
+        $("#modalLabel").text(i18n.t("New Landing Page"))
     }
 }
 
@@ -184,7 +185,7 @@ function load() {
         })
         .error(function () {
             $("#loading").hide()
-            errorFlash("Error fetching pages")
+            errorFlash(i18n.t("Error fetching pages"))
         })
 }
 

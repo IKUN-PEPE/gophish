@@ -380,9 +380,9 @@ function renderTimeline(data) {
         "send_date": data[8]
     }
     results = '<div class="timeline col-sm-12 well well-lg">' +
-        '<h6>Timeline for ' + escapeHtml(record.first_name) + ' ' + escapeHtml(record.last_name) +
-        '</h6><span class="subtitle">Email: ' + escapeHtml(record.email) +
-        '<br>Result ID: ' + escapeHtml(record.id) + '</span>' +
+        '<h6>' + (window.i18n ? window.i18n.t("Timeline for ") : "Timeline for ") + escapeHtml(record.first_name) + ' ' + escapeHtml(record.last_name) +
+        '</h6><span class="subtitle">' + (window.i18n ? window.i18n.t("Email") : "Email") + ': ' + escapeHtml(record.email) +
+        '<br>' + (window.i18n ? window.i18n.t("Result ID") : "Result ID") + ': ' + escapeHtml(record.id) + '</span>' +
         '<div class="timeline-graph col-sm-6">'
     $.each(campaign.timeline, function (i, event) {
         if (!event.email || event.email == record.email) {
@@ -392,7 +392,7 @@ function renderTimeline(data) {
             results +=
                 '    <div class="timeline-icon ' + statuses[event.message].label + '">' +
                 '    <i class="fa ' + statuses[event.message].icon + '"></i></div>' +
-                '    <div class="timeline-message">' + escapeHtml(event.message) +
+                '    <div class="timeline-message">' + (window.i18n ? window.i18n.t(event.message) : escapeHtml(event.message)) +
                 '    <span class="timeline-date">' + moment.utc(event.time).local().format('MMMM Do YYYY h:mm:ss a') + '</span>'
             if (event.details) {
                 details = JSON.parse(event.details)
@@ -404,13 +404,13 @@ function renderTimeline(data) {
                 }
                 if (event.message == "Submitted Data") {
                     results += '<div class="timeline-replay-button"><button onclick="replay(' + i + ')" class="btn btn-success">'
-                    results += '<i class="fa fa-refresh"></i> Replay Credentials</button></div>'
-                    results += '<div class="timeline-event-details"><i class="fa fa-caret-right"></i> View Details</div>'
+                    results += '<i class="fa fa-refresh"></i> ' + (window.i18n ? window.i18n.t("Replay Credentials") : "Replay Credentials") + '</button></div>'
+                    results += '<div class="timeline-event-details"><i class="fa fa-caret-right"></i> ' + (window.i18n ? window.i18n.t("View Details") : "View Details") + '</div>'
                 }
                 if (details.payload) {
                     results += '<div class="timeline-event-results">'
                     results += '    <table class="table table-condensed table-bordered table-striped">'
-                    results += '        <thead><tr><th>Parameter</th><th>Value(s)</tr></thead><tbody>'
+                    results += '        <thead><tr><th>' + (window.i18n ? window.i18n.t("Parameter") : "Parameter") + '</th><th>' + (window.i18n ? window.i18n.t("Value(s)") : "Value(s)") + '</tr></thead><tbody>'
                     $.each(Object.keys(details.payload), function (i, param) {
                         if (param == "rid") {
                             return true;
@@ -440,7 +440,7 @@ function renderTimeline(data) {
         results +=
             '    <div class="timeline-icon ' + statuses[record.status].label + '">' +
             '    <i class="fa ' + statuses[record.status].icon + '"></i></div>' +
-            '    <div class="timeline-message">' + "Scheduled to send at " + record.send_date + '</span>'
+            '    <div class="timeline-message">' + (window.i18n ? window.i18n.t("Scheduled to send at ") : "Scheduled to send at ") + record.send_date + '</span>'
     }
     results += '</div></div>'
     return results
@@ -454,7 +454,7 @@ var renderTimelineChart = function (chartopts) {
             height: "200px"
         },
         title: {
-            text: 'Campaign Timeline'
+            text: (window.i18n ? window.i18n.t('Campaign Timeline') : 'Campaign Timeline')
         },
         xAxis: {
             type: 'datetime',
@@ -617,11 +617,11 @@ var updateMap = function (results) {
  */
 function createStatusLabel(status, send_date) {
     var label = statuses[status].label || "label-default";
-    var statusColumn = "<span class=\"label " + label + "\">" + status + "</span>"
+    var statusColumn = "<span class=\"label " + label + "\">" + (window.i18n ? window.i18n.t(status) : status) + "</span>"
     // Add the tooltip if the email is scheduled to be sent
     if (status == "Scheduled" || status == "Retrying") {
-        var sendDateMessage = "Scheduled to send at " + send_date
-        statusColumn = "<span class=\"label " + label + "\" data-toggle=\"tooltip\" data-placement=\"top\" data-html=\"true\" title=\"" + sendDateMessage + "\">" + status + "</span>"
+        var sendDateMessage = (window.i18n ? window.i18n.t("Scheduled to send at ") : "Scheduled to send at ") + send_date
+        statusColumn = "<span class=\"label " + label + "\" data-toggle=\"tooltip\" data-placement=\"top\" data-html=\"true\" title=\"" + sendDateMessage + "\">" + (window.i18n ? window.i18n.t(status) : status) + "</span>"
     }
     return statusColumn
 }
@@ -679,7 +679,7 @@ function poll() {
                     return true
                 }
                 email_data.push({
-                    name: status,
+                    name: (window.i18n ? window.i18n.t(status) : status),
                     y: Math.floor((count / campaign.results.length) * 100),
                     count: count
                 })
@@ -734,7 +734,7 @@ function load() {
                 $("#loading").hide()
                 $("#campaignResults").show()
                 // Set the title
-                $("#page-title").text("Results for " + c.name)
+                $("#page-title").text((window.i18n ? window.i18n.t("Results for ") : "Results for ") + c.name)
                 if (c.status == "Completed") {
                     $('#complete_button')[0].disabled = true;
                     $('#complete_button').text('Completed!');
@@ -875,7 +875,7 @@ function load() {
                     })
                     var chart = renderPieChart({
                         elemId: statusMapping[status] + '_chart',
-                        title: status,
+                        title: (window.i18n ? window.i18n.t(status) : status),
                         name: status,
                         data: email_data,
                         colors: [statuses[status].color, '#dddddd']

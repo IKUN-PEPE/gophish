@@ -334,11 +334,11 @@ $(document).ready(function () {
                     //section for tooltips on the status of a campaign to show some quick stats
                     var launchDate;
                     if (moment(campaign.launch_date).isAfter(moment())) {
-                        launchDate = "Scheduled to start: " + moment(campaign.launch_date).format('MMMM Do YYYY, h:mm:ss a')
-                        var quickStats = launchDate + "<br><br>" + "Number of recipients: " + campaign.stats.total
+                        launchDate = (window.i18n ? window.i18n.t("Scheduled to start: ") : "Scheduled to start: ") + moment(campaign.launch_date).format('MMMM Do YYYY, h:mm:ss a')
+                        var quickStats = launchDate + "<br><br>" + (window.i18n ? window.i18n.t("Number of recipients: ") : "Number of recipients: ") + campaign.stats.total
                     } else {
-                        launchDate = "Launch Date: " + moment(campaign.launch_date).format('MMMM Do YYYY, h:mm:ss a')
-                        var quickStats = launchDate + "<br><br>" + "Number of recipients: " + campaign.stats.total + "<br><br>" + "Emails opened: " + campaign.stats.opened + "<br><br>" + "Emails clicked: " + campaign.stats.clicked + "<br><br>" + "Submitted Credentials: " + campaign.stats.submitted_data + "<br><br>" + "Errors : " + campaign.stats.error + "<br><br>" + "Reported : " + campaign.stats.email_reported
+                        launchDate = (window.i18n ? window.i18n.t("Launch Date: ") : "Launch Date: ") + moment(campaign.launch_date).format('MMMM Do YYYY, h:mm:ss a')
+                        var quickStats = launchDate + "<br><br>" + (window.i18n ? window.i18n.t("Number of recipients: ") : "Number of recipients: ") + campaign.stats.total + "<br><br>" + (window.i18n ? window.i18n.t("Emails opened: ") : "Emails opened: ") + campaign.stats.opened + "<br><br>" + (window.i18n ? window.i18n.t("Emails clicked: ") : "Emails clicked: ") + campaign.stats.clicked + "<br><br>" + (window.i18n ? window.i18n.t("Submitted Credentials: ") : "Submitted Credentials: ") + campaign.stats.submitted_data + "<br><br>" + (window.i18n ? window.i18n.t("Errors : ") : "Errors : ") + campaign.stats.error + "<br><br>" + (window.i18n ? window.i18n.t("Reported : ") : "Reported : ") + campaign.stats.email_reported
                     }
                     // Add it to the list
                     campaignRows.push([
@@ -349,11 +349,11 @@ $(document).ready(function () {
                         campaign.stats.clicked,
                         campaign.stats.submitted_data,
                         campaign.stats.email_reported,
-                        "<span class=\"label " + label + "\" data-toggle=\"tooltip\" data-placement=\"right\" data-html=\"true\" title=\"" + quickStats + "\">" + campaign.status + "</span>",
-                        "<div class='pull-right'><a class='btn btn-primary' href='/campaigns/" + campaign.id + "' data-toggle='tooltip' data-placement='left' title='View Results'>\
+                        "<span class=\"label " + label + "\" data-toggle=\"tooltip\" data-placement=\"right\" data-html=\"true\" title=\"" + quickStats + "\">" + (window.i18n ? window.i18n.t(campaign.status) : campaign.status) + "</span>",
+                        "<div class='pull-right'><a class='btn btn-primary' href='/campaigns/" + campaign.id + "' data-toggle='tooltip' data-placement='left' title='" + (window.i18n ? window.i18n.t("View Results") : "View Results") + "'>\
                     <i class='fa fa-bar-chart'></i>\
                     </a>\
-                    <button class='btn btn-danger' onclick='deleteCampaign(" + i + ")' data-toggle='tooltip' data-placement='left' title='Delete Campaign'>\
+                    <button class='btn btn-danger' onclick='deleteCampaign(" + i + ")' data-toggle='tooltip' data-placement='left' title='" + (window.i18n ? window.i18n.t("Delete Campaign") : "Delete Campaign") + "'>\
                     <i class='fa fa-trash-o'></i>\
                     </button></div>"
                     ])
@@ -368,6 +368,6 @@ $(document).ready(function () {
             }
         })
         .error(function () {
-            errorFlash("Error fetching campaigns")
+            errorFlash(window.i18n ? window.i18n.t("Error fetching campaigns") : "Error fetching campaigns")
         })
 })

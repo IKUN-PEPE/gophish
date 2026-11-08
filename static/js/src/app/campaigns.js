@@ -129,12 +129,13 @@ function dismiss() {
 
 function deleteCampaign(idx) {
     Swal.fire({
-        title: "Are you sure?",
-        text: "This will delete the campaign. This can't be undone!",
+        title: (window.i18n ? window.i18n.t("Are you sure?") : "Are you sure?"),
+        text: (window.i18n ? window.i18n.t("This will delete the campaign. This can't be undone!") : "This will delete the campaign. This can't be undone!"),
         type: "warning",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Delete " + campaigns[idx].name,
+        confirmButtonText: (window.i18n ? window.i18n.t("Delete") : "Delete") + " " + campaigns[idx].name,
+        cancelButtonText: (window.i18n ? window.i18n.t("Cancel") : "Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -152,8 +153,8 @@ function deleteCampaign(idx) {
     }).then(function (result) {
         if (result.value){
             Swal.fire(
-                'Campaign Deleted!',
-                'This campaign has been deleted!',
+                (window.i18n ? window.i18n.t('Campaign Deleted!') : 'Campaign Deleted!'),
+                (window.i18n ? window.i18n.t('This campaign has been deleted!') : 'This campaign has been deleted!'),
                 'success'
             );
         }
@@ -168,7 +169,7 @@ function setupOptions() {
         .success(function (summaries) {
             groups = summaries.groups
             if (groups.length == 0) {
-                modalError("No groups found!")
+                modalError(window.i18n ? window.i18n.t("No groups found!") : "No groups found!")
                 return false;
             } else {
                 var group_s2 = $.map(groups, function (obj) {
@@ -178,7 +179,7 @@ function setupOptions() {
                 });
                 console.log(group_s2)
                 $("#users.form-control").select2({
-                    placeholder: "Select Groups",
+                    placeholder: (window.i18n ? window.i18n.t("Select Groups") : "Select Groups"),
                     data: group_s2,
                 });
             }
@@ -186,7 +187,7 @@ function setupOptions() {
     api.templates.get()
         .success(function (templates) {
             if (templates.length == 0) {
-                modalError("No templates found!")
+                modalError(window.i18n ? window.i18n.t("No templates found!") : "No templates found!")
                 return false
             } else {
                 var template_s2 = $.map(templates, function (obj) {
@@ -195,7 +196,7 @@ function setupOptions() {
                 });
                 var template_select = $("#template.form-control")
                 template_select.select2({
-                    placeholder: "Select a Template",
+                    placeholder: (window.i18n ? window.i18n.t("Select a Template") : "Select a Template"),
                     data: template_s2,
                 });
                 if (templates.length === 1) {
@@ -207,7 +208,7 @@ function setupOptions() {
     api.pages.get()
         .success(function (pages) {
             if (pages.length == 0) {
-                modalError("No pages found!")
+                modalError(window.i18n ? window.i18n.t("No pages found!") : "No pages found!")
                 return false
             } else {
                 var page_s2 = $.map(pages, function (obj) {
@@ -216,7 +217,7 @@ function setupOptions() {
                 });
                 var page_select = $("#page.form-control")
                 page_select.select2({
-                    placeholder: "Select a Landing Page",
+                    placeholder: (window.i18n ? window.i18n.t("Select a Landing Page") : "Select a Landing Page"),
                     data: page_s2,
                 });
                 if (pages.length === 1) {
@@ -228,7 +229,7 @@ function setupOptions() {
     api.SMTP.get()
         .success(function (profiles) {
             if (profiles.length == 0) {
-                modalError("No profiles found!")
+                modalError(window.i18n ? window.i18n.t("No profiles found!") : "No profiles found!")
                 return false
             } else {
                 var profile_s2 = $.map(profiles, function (obj) {
@@ -237,7 +238,7 @@ function setupOptions() {
                 });
                 var profile_select = $("#profile.form-control")
                 profile_select.select2({
-                    placeholder: "Select a Sending Profile",
+                    placeholder: (window.i18n ? window.i18n.t("Select a Sending Profile") : "Select a Sending Profile"),
                     data: profile_s2,
                 }).select2("val", profile_s2[0]);
                 if (profiles.length === 1) {
@@ -257,7 +258,7 @@ function copy(idx) {
     // Set our initial values
     api.campaignId.get(campaigns[idx].id)
         .success(function (campaign) {
-            $("#name").val("Copy of " + campaign.name)
+            $("#name").val((window.i18n ? window.i18n.t("Copy of ") : "Copy of ") + campaign.name)
             if (!campaign.template.id) {
                 $("#template").val("").change();
                 $("#template").select2({
@@ -376,24 +377,24 @@ $(document).ready(function () {
                     //section for tooltips on the status of a campaign to show some quick stats
                     var launchDate;
                     if (moment(campaign.launch_date).isAfter(moment())) {
-                        launchDate = "Scheduled to start: " + moment(campaign.launch_date).format('MMMM Do YYYY, h:mm:ss a')
-                        var quickStats = launchDate + "<br><br>" + "Number of recipients: " + campaign.stats.total
+                        launchDate = (window.i18n ? window.i18n.t("Scheduled to start: ") : "Scheduled to start: ") + moment(campaign.launch_date).format('MMMM Do YYYY, h:mm:ss a')
+                        var quickStats = launchDate + "<br><br>" + (window.i18n ? window.i18n.t("Number of recipients: ") : "Number of recipients: ") + campaign.stats.total
                     } else {
-                        launchDate = "Launch Date: " + moment(campaign.launch_date).format('MMMM Do YYYY, h:mm:ss a')
-                        var quickStats = launchDate + "<br><br>" + "Number of recipients: " + campaign.stats.total + "<br><br>" + "Emails opened: " + campaign.stats.opened + "<br><br>" + "Emails clicked: " + campaign.stats.clicked + "<br><br>" + "Submitted Credentials: " + campaign.stats.submitted_data + "<br><br>" + "Errors : " + campaign.stats.error + "<br><br>" + "Reported : " + campaign.stats.email_reported
+                        launchDate = (window.i18n ? window.i18n.t("Launch Date: ") : "Launch Date: ") + moment(campaign.launch_date).format('MMMM Do YYYY, h:mm:ss a')
+                        var quickStats = launchDate + "<br><br>" + (window.i18n ? window.i18n.t("Number of recipients: ") : "Number of recipients: ") + campaign.stats.total + "<br><br>" + (window.i18n ? window.i18n.t("Emails opened: ") : "Emails opened: ") + campaign.stats.opened + "<br><br>" + (window.i18n ? window.i18n.t("Emails clicked: ") : "Emails clicked: ") + campaign.stats.clicked + "<br><br>" + (window.i18n ? window.i18n.t("Submitted Credentials: ") : "Submitted Credentials: ") + campaign.stats.submitted_data + "<br><br>" + (window.i18n ? window.i18n.t("Errors : ") : "Errors : ") + campaign.stats.error + "<br><br>" + (window.i18n ? window.i18n.t("Reported : ") : "Reported : ") + campaign.stats.email_reported
                     }
 
                     var row = [
                         escapeHtml(campaign.name),
                         moment(campaign.created_date).format('MMMM Do YYYY, h:mm:ss a'),
-                        "<span class=\"label " + label + "\" data-toggle=\"tooltip\" data-placement=\"right\" data-html=\"true\" title=\"" + quickStats + "\">" + campaign.status + "</span>",
-                        "<div class='pull-right'><a class='btn btn-primary' href='/campaigns/" + campaign.id + "' data-toggle='tooltip' data-placement='left' title='View Results'>\
+                        "<span class=\"label " + label + "\" data-toggle=\"tooltip\" data-placement=\"right\" data-html=\"true\" title=\"" + quickStats + "\">" + (window.i18n ? window.i18n.t(campaign.status) : campaign.status) + "</span>",
+                        "<div class='pull-right'><a class='btn btn-primary' href='/campaigns/" + campaign.id + "' data-toggle='tooltip' data-placement='left' title='" + (window.i18n ? window.i18n.t("View Results") : "View Results") + "'>\
                     <i class='fa fa-bar-chart'></i>\
                     </a>\
-            <span data-toggle='modal' data-backdrop='static' data-target='#modal'><button class='btn btn-primary' data-toggle='tooltip' data-placement='left' title='Copy Campaign' onclick='copy(" + i + ")'>\
+            <span data-toggle='modal' data-backdrop='static' data-target='#modal'><button class='btn btn-primary' data-toggle='tooltip' data-placement='left' title='" + (window.i18n ? window.i18n.t("Copy Campaign") : "Copy Campaign") + "' onclick='copy(" + i + ")'>\
                     <i class='fa fa-copy'></i>\
                     </button></span>\
-                    <button class='btn btn-danger' onclick='deleteCampaign(" + i + ")' data-toggle='tooltip' data-placement='left' title='Delete Campaign'>\
+                    <button class='btn btn-danger' onclick='deleteCampaign(" + i + ")' data-toggle='tooltip' data-placement='left' title='" + (window.i18n ? window.i18n.t("Delete Campaign") : "Delete Campaign") + "'>\
                     <i class='fa fa-trash-o'></i>\
                     </button></div>"
                     ]
@@ -412,7 +413,7 @@ $(document).ready(function () {
         })
         .error(function () {
             $("#loading").hide()
-            errorFlash("Error fetching campaigns")
+            errorFlash(window.i18n ? window.i18n.t("Error fetching campaigns") : "Error fetching campaigns")
         })
     // Select2 Defaults
     $.fn.select2.defaults.set("width", "100%");

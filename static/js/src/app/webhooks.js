@@ -22,7 +22,7 @@ const saveWebhook = (id) => {
                 dismiss();
                 load();
                 $("#modal").modal("hide");
-                successFlash(`Webhook "${escapeHtml(wh.name)}" has been updated successfully!`);
+                successFlash(i18n.t("Webhook updated successfully!"));
             })
             .error(function(data) {
                 modalError(data.responseJSON.message)
@@ -33,7 +33,7 @@ const saveWebhook = (id) => {
                 load();
                 dismiss();
                 $("#modal").modal("hide");
-                successFlash(`Webhook "${escapeHtml(wh.name)}" has been created successfully!`);
+                successFlash(i18n.t("Webhook added successfully!"));
             })
             .error(function(data) {
                 modalError(data.responseJSON.message)
@@ -61,11 +61,11 @@ const load = () => {
                 webhookTable.row.add([
                     escapeHtml(webhook.name),
                     escapeHtml(webhook.url),
-                    escapeHtml(webhook.is_active),
+                    webhook.is_active ? i18n.t("Yes") : i18n.t("No"),
                     `
                       <div class="pull-right">
                         <button class="btn btn-primary ping_button" data-webhook-id="${webhook.id}">
-                          Ping
+                          ${window.i18n ? window.i18n.t("Ping") : "Ping"}
                         </button>
                         <button class="btn btn-primary edit_button" data-toggle="modal" data-backdrop="static" data-target="#modal" data-webhook-id="${webhook.id}">
                           <i class="fa fa-pencil"></i>
@@ -79,7 +79,7 @@ const load = () => {
             })
         })
         .error(() => {
-            errorFlash("Error fetching webhooks")
+            errorFlash(i18n.t("Error fetching webhooks"))
         })
 };
 
@@ -88,7 +88,7 @@ const editWebhook = (id) => {
         saveWebhook(id);
     });
     if (id !== -1) {
-        $("#webhookModalLabel").text("Edit Webhook")
+        $("#webhookModalLabel").text(i18n.t("Edit Webhook"))
         api.webhookId.get(id)
           .success(function(wh) {
               $("#name").val(wh.name);
@@ -97,10 +97,10 @@ const editWebhook = (id) => {
               $("#is_active").prop("checked", wh.is_active);
           })
           .error(function () {
-              errorFlash("Error fetching webhook")
+              errorFlash(i18n.t("Error fetching webhook"))
           });
     } else {
-        $("#webhookModalLabel").text("New Webhook")
+        $("#webhookModalLabel").text(i18n.t("New Webhook"))
     }
 };
 
@@ -110,12 +110,13 @@ const deleteWebhook = (id) => {
         return;
     }
     Swal.fire({
-        title: "Are you sure?",
+        title: i18n.t("Are you sure?"),
         text: `This will delete the webhook '${escapeHtml(wh.name)}'`,
         type: "warning",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Delete",
+        confirmButtonText: i18n.t("Delete"),
+        cancelButtonText: i18n.t("Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -153,7 +154,7 @@ const pingUrl = (btn, whId) => {
     api.webhookId.ping(whId)
         .success(function(wh) {
             btn.disabled = false;
-            successFlash(`Ping of "${escapeHtml(wh.name)}" webhook succeeded.`);
+            successFlash((window.i18n ? window.i18n.t("Ping Sent!") : "Ping Sent!"));
         })
         .error(function(data) {
             btn.disabled = false;

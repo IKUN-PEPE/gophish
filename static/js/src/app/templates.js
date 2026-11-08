@@ -48,7 +48,7 @@ function save(idx) {
         template.id = templates[idx].id
         api.templateId.put(template)
             .success(function (data) {
-                successFlash("Template edited successfully!")
+                successFlash(i18n.t("Template updated successfully!"))
                 load()
                 dismiss()
             })
@@ -59,7 +59,7 @@ function save(idx) {
         // Submit the template
         api.templates.post(template)
             .success(function (data) {
-                successFlash("Template added successfully!")
+                successFlash(i18n.t("Template added successfully!"))
                 load()
                 dismiss()
             })
@@ -81,12 +81,13 @@ function dismiss() {
 
 var deleteTemplate = function (idx) {
     Swal.fire({
-        title: "Are you sure?",
-        text: "This will delete the template. This can't be undone!",
+        title: i18n.t("Are you sure?"),
+        text: i18n.t("This will delete the template. This can't be undone!"),
         type: "warning",
         animation: false,
         showCancelButton: true,
-        confirmButtonText: "Delete " + escapeHtml(templates[idx].name),
+        confirmButtonText: i18n.t("Delete") + " " + escapeHtml(templates[idx].name),
+        cancelButtonText: i18n.t("Cancel"),
         confirmButtonColor: "#428bca",
         reverseButtons: true,
         allowOutsideClick: false,
@@ -104,8 +105,8 @@ var deleteTemplate = function (idx) {
     }).then(function (result) {
         if(result.value) {
             Swal.fire(
-                'Template Deleted!',
-                'This template has been deleted!',
+                i18n.t('Template Deleted!'),
+                i18n.t('This template has been deleted!'),
                 'success'
             );
         }
@@ -348,7 +349,7 @@ function load() {
         })
         .error(function () {
             $("#loading").hide()
-            errorFlash("Error fetching templates")
+            errorFlash(i18n.t("Error fetching templates"))
         })
 }
 
