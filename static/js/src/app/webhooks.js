@@ -137,14 +137,13 @@ const deleteWebhook = (id) => {
     }).then(function(result) {
         if (result.value) {
             Swal.fire(
-                "Webhook Deleted!",
-                `The webhook has been deleted!`,
+                i18n.t("Webhook Deleted!"),
+                i18n.t("The webhook has been deleted!"),
                 "success"
-            );
+            ).then(function () {
+                location.reload();
+            });
         }
-        $("button:contains('OK')").on("click", function() {
-            location.reload();
-        })
     })
 };
 

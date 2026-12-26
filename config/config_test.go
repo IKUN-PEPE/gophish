@@ -76,3 +76,38 @@ func TestLoadConfig(t *testing.T) {
 		t.Fatalf("expected error when loading invalid config, but got %v", err)
 	}
 }
+
+func TestConfigEnvOverridesAndValidate(t *testing.T) {
+	t.Setenv("GOPHISH_ADMIN_LISTEN_URL", "0.0.0.0:4444")
+	t.Setenv("GOPHISH_LOG_FORMAT", "json")
+	t.Setenv("GOPHISH_LOG_LEVEL", "debug")
+	t.Setenv("GOPHISH_ADMIN_CORS_ORIGINS", "https://sec.example.com, https://admin.example.com")
+
+	f := createTemporaryConfig(t)
+	defer removeTemporaryConfig(t, f)
+	if _, err := f.Write(validConfig); err != nil {
+		t.Fatalf("error writing config: %v", err)
+	}
+
+	conf, err := LoadConfig(f.Name())
+	if err != nil {
+		t.Fatalf("error loading config: %v", err)
+	}
+	if conf.AdminConf.ListenURL != "0.0.0.0:4444" {
+		t.Fatalf("expected listen_url override, got %s", conf.AdminConf.ListenURL)
+	}
+	if conf.Logging.Format != "json" || conf.Logging.Level != "debug" {
+		t.Fatalf("expected logging overrides, got %+v", conf.Logging)
+	}
+	if len(conf.AdminConf.CORSAllowedOrigins) != 2 {
+		t.Fatalf("expected 2 CORS origins, got %v", conf.AdminConf.CORSAllowedOrigins)
+	}
+	if err := conf.Validate(); err != nil {
+		t.Fatalf("expected valid config, got %v", err)
+	}
+
+	conf.DBName = "oracle"
+	if err := conf.Validate(); err == nil {
+		t.Fatalf("expected validation error for unsupported db_name")
+	}
+}

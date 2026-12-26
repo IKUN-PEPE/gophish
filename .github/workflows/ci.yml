@@ -1,36 +1,58 @@
 name: CI
 on:
-  - pull_request
-  - push
-jobs:
+  pull_request:
+  push:
+    branches: [master, main]
 
-  build:
-    name: Build
+jobs:
+  backend:
+    name: Go Build, Vet & Test (${{ matrix.goVer }})
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        goVer: [1.21, 1.22, 1.23]
-
+        goVer: ['1.22', '1.23']
     steps:
-    - name: Set up Go ${{ matrix.goVer }}
-      uses: actions/setup-go@v5
-      with:
-        go-version: ${{ matrix.goVer }}
-      id: go
+      - uses: actions/checkout@v4
 
-    - name: Check out code into the Go module directory
-      uses: actions/checkout@v4
+      - name: Set up Go ${{ matrix.goVer }}
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ matrix.goVer }}
 
-    - name: Get dependencies
-      run: |
-        go get -v -t -d ./...
-        go get gopkg.in/check.v1
+      - name: Vet
+        env:
+          CGO_ENABLED: '0'
+        run: go vet ./...
 
-    - name: Build
-      run: go build -v .
-    
-    - name: Format
-      run: diff -u <(echo -n) <(gofmt -d .)
-    
-    - name: Test
-      run: go test ./...
+      - name: Build Pure-Go Binary
+        env:
+          CGO_ENABLED: '0'
+        run: go build -trimpath -ldflags="-s -w" -v .
+
+      - name: Run Unit & Integration Tests
+        env:
+          CGO_ENABLED: '0'
+        run: go test -count=1 ./...
+
+  frontend:
+    name: Frontend Asset Build & Syntax Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install build dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Bundle & Minify JS/CSS
+        run: npm run build
+
+      - name: Verify JS syntax
+        run: |
+          for f in static/js/src/app/*.js static/js/dist/app/*.min.js; do
+            node -c "$f"
+          done

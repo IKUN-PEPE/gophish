@@ -10,12 +10,13 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"math/big"
+	"net"
 	"net/http"
 	"net/mail"
 	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	log "github.com/gophish/gophish/logger"
@@ -31,16 +32,94 @@ var (
 )
 
 // ParseMail takes in an HTTP Request and returns an Email object
-// TODO: This function will likely be changed to take in a []byte
 func ParseMail(r *http.Request) (email.Email, error) {
 	e := email.Email{}
 	m, err := mail.ReadMessage(r.Body)
 	if err != nil {
-		fmt.Println(err)
+		return e, err
 	}
-	body, err := ioutil.ReadAll(m.Body)
+	body, err := io.ReadAll(m.Body)
+	if err != nil {
+		return e, err
+	}
 	e.HTML = body
-	return e, err
+	return e, nil
+}
+
+// parseCSVPart reads target rows from a single multipart CSV part.
+// Strips UTF-8 BOM so Excel-exported Chinese/Windows CSV files parse cleanly.
+func parseCSVPart(r io.Reader) ([]models.Target, error) {
+	ts := []models.Target{}
+	reader := csv.NewReader(r)
+	reader.TrimLeadingSpace = true
+	reader.FieldsPerRecord = -1 // Allow rows with trailing/missing optional columns
+	record, err := reader.Read()
+	if err == io.EOF {
+		return ts, nil
+	}
+	if err != nil {
+		return ts, err
+	}
+	if len(record) > 0 {
+		record[0] = strings.TrimPrefix(record[0], "\xef\xbb\xbf")
+	}
+	fi, li, ei, pi := -1, -1, -1, -1
+	for i, v := range record {
+		v = strings.TrimSpace(v)
+		switch {
+		case firstNameRegex.MatchString(v):
+			fi = i
+		case lastNameRegex.MatchString(v):
+			li = i
+		case emailRegex.MatchString(v):
+			ei = i
+		case positionRegex.MatchString(v):
+			pi = i
+		}
+	}
+	if fi == -1 && li == -1 && ei == -1 && pi == -1 {
+		return ts, nil
+	}
+	for {
+		record, err := reader.Read()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			log.Warnf("skipping malformed CSV row: %v", err)
+			continue
+		}
+		fn, ln, ea, ps := "", "", "", ""
+		if fi != -1 && len(record) > fi {
+			fn = strings.TrimSpace(record[fi])
+		}
+		if li != -1 && len(record) > li {
+			ln = strings.TrimSpace(record[li])
+		}
+		if ei != -1 && len(record) > ei {
+			rawEmail := strings.TrimSpace(record[ei])
+			if rawEmail == "" {
+				continue
+			}
+			csvEmail, err := mail.ParseAddress(rawEmail)
+			if err != nil {
+				continue
+			}
+			ea = csvEmail.Address
+		}
+		if pi != -1 && len(record) > pi {
+			ps = strings.TrimSpace(record[pi])
+		}
+		ts = append(ts, models.Target{
+			BaseRecipient: models.BaseRecipient{
+				FirstName: fn,
+				LastName:  ln,
+				Email:     ea,
+				Position:  ps,
+			},
+		})
+	}
+	return ts, nil
 }
 
 // ParseCSV contains the logic to parse the user provided csv file containing Target entries
@@ -55,71 +134,20 @@ func ParseCSV(r *http.Request) ([]models.Target, error) {
 		if err == io.EOF {
 			break
 		}
-		// Skip the "submit" part
+		if err != nil {
+			return ts, err
+		}
+		// Skip non-file form parts
 		if part.FileName() == "" {
+			part.Close()
 			continue
 		}
-		defer part.Close()
-		reader := csv.NewReader(part)
-		reader.TrimLeadingSpace = true
-		record, err := reader.Read()
-		if err == io.EOF {
-			break
+		partTargets, parseErr := parseCSVPart(part)
+		part.Close()
+		if parseErr != nil {
+			return ts, parseErr
 		}
-		fi := -1
-		li := -1
-		ei := -1
-		pi := -1
-		fn := ""
-		ln := ""
-		ea := ""
-		ps := ""
-		for i, v := range record {
-			switch {
-			case firstNameRegex.MatchString(v):
-				fi = i
-			case lastNameRegex.MatchString(v):
-				li = i
-			case emailRegex.MatchString(v):
-				ei = i
-			case positionRegex.MatchString(v):
-				pi = i
-			}
-		}
-		if fi == -1 && li == -1 && ei == -1 && pi == -1 {
-			continue
-		}
-		for {
-			record, err := reader.Read()
-			if err == io.EOF {
-				break
-			}
-			if fi != -1 && len(record) > fi {
-				fn = record[fi]
-			}
-			if li != -1 && len(record) > li {
-				ln = record[li]
-			}
-			if ei != -1 && len(record) > ei {
-				csvEmail, err := mail.ParseAddress(record[ei])
-				if err != nil {
-					continue
-				}
-				ea = csvEmail.Address
-			}
-			if pi != -1 && len(record) > pi {
-				ps = record[pi]
-			}
-			t := models.Target{
-				BaseRecipient: models.BaseRecipient{
-					FirstName: fn,
-					LastName:  ln,
-					Email:     ea,
-					Position:  ps,
-				},
-			}
-			ts = append(ts, t)
-		}
+		ts = append(ts, partTargets...)
 	}
 	return ts, nil
 }
@@ -156,9 +184,12 @@ func CheckAndCreateSSL(cp string, kp string) error {
 		SerialNumber: serialNumber,
 		Subject: pkix.Name{
 			Organization: []string{"Gophish"},
+			CommonName:   "localhost",
 		},
-		NotBefore: notBefore,
-		NotAfter:  notAfter,
+		DNSNames:    []string{"localhost"},
+		IPAddresses: []net.IP{net.ParseIP("127.0.0.1"), net.ParseIP("::1")},
+		NotBefore:   notBefore,
+		NotAfter:    notAfter,
 
 		KeyUsage:              x509.KeyUsageKeyEncipherment | x509.KeyUsageDigitalSignature,
 		ExtKeyUsage:           []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},

@@ -8,51 +8,84 @@
     </div>
     {{template "flashes" .Flashes}}
     <div id="emptyMessage" style="display:none;">
-        <div class="alert alert-info" data-i18n="No campaigns created yet. Let's create one!">
-            No campaigns created yet. Let's create one!
+        <div class="gp-empty-state">
+            <h3 data-i18n="No campaigns created yet. Let's create one!">No campaigns created yet. Let's create one!</h3>
+            <p data-i18n="Configure a sending profile, prepare an email template and target group, then launch your first security awareness simulation.">Configure a sending profile, prepare an email template and target group, then launch your first security awareness simulation.</p>
+            <a href="/campaigns" class="btn btn-primary">
+                <i class="fa fa-plus"></i> <span data-i18n="New Campaign">New Campaign</span>
+            </a>
+            <a href="/sending_profiles" class="btn btn-default" style="margin-left: 8px;">
+                <i class="fa fa-server"></i> <span data-i18n="Sending Profiles">Sending Profiles</span>
+            </a>
         </div>
     </div>
     <div id="dashboard" style="display:none;">
-        <div class="row">
-            <div id="overview_chart" style="height:200px;" class="col-lg-12 col-md-12 col-sm-12 col-xs-12"></div>
+        <div class="gp-kpi-grid" id="dashboardKpis">
+            <div class="gp-kpi-card">
+                <div class="gp-kpi-label" data-i18n="Total Campaigns">Total Campaigns</div>
+                <div class="gp-kpi-value" id="kpi-total-campaigns">0</div>
+                <div class="gp-kpi-sub" id="kpi-total-targets">0</div>
+            </div>
+            <div class="gp-kpi-card">
+                <div class="gp-kpi-label" data-i18n="Email Sent">Email Sent</div>
+                <div class="gp-kpi-value color-sent" id="kpi-emails-sent">0</div>
+                <div class="gp-kpi-sub" id="kpi-sent-rate">0%</div>
+            </div>
+            <div class="gp-kpi-card">
+                <div class="gp-kpi-label" data-i18n="Clicked Link">Clicked Link</div>
+                <div class="gp-kpi-value color-clicked" id="kpi-clicked">0</div>
+                <div class="gp-kpi-sub" id="kpi-clicked-rate">0%</div>
+            </div>
+            <div class="gp-kpi-card">
+                <div class="gp-kpi-label" data-i18n="Submitted Data">Submitted Data</div>
+                <div class="gp-kpi-value color-success" id="kpi-submitted">0</div>
+                <div class="gp-kpi-sub" id="kpi-submitted-rate">0%</div>
+            </div>
+            <div class="gp-kpi-card">
+                <div class="gp-kpi-label" data-i18n="Email Reported">Email Reported</div>
+                <div class="gp-kpi-value color-reported" id="kpi-reported">0</div>
+                <div class="gp-kpi-sub" id="kpi-reported-rate">0%</div>
+            </div>
         </div>
-        <div class="row">
-            <div style="height:200px;" class="col-lg-1 col-md-1"></div>
-            <div id="sent_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-            <div id="opened_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-            <div id="clicked_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-            <div id="submitted_data_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-            <div id="email_reported_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-            <div style="height:200px;" class="col-lg-1 col-md-1"></div>
+        <div class="gp-chart-card">
+            <div class="row">
+                <div id="overview_chart" style="height:220px;" class="col-lg-12 col-md-12 col-sm-12 col-xs-12"></div>
+            </div>
         </div>
-        <div class="row">
-            <h2 data-i18n="Recent Campaigns">Recent Campaigns</h2>
+        <div class="gp-chart-card">
+            <div class="row">
+                <div style="height:200px;" class="col-lg-1 col-md-1"></div>
+                <div id="sent_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div id="opened_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div id="clicked_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div id="submitted_data_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div id="email_reported_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div style="height:200px;" class="col-lg-1 col-md-1"></div>
+            </div>
         </div>
-        <div class="row">
-            <a href="/campaigns">
-                <button type="button" class="btn btn-primary" data-i18n="View All">View All</button>
-            </a>
+        <div class="row" style="display:flex;align-items:center;justify-content:space-between;margin:0 0 12px 0;">
+            <h2 style="margin:0;" data-i18n="Recent Campaigns">Recent Campaigns</h2>
+            <a href="/campaigns" class="btn btn-primary" data-i18n="View All">View All</a>
         </div>
-        &nbsp;&nbsp;
-        <div class="row">
+        <div class="row" style="margin:0;">
             <table id="campaignTable" class="table">
                 <thead>
                     <tr>
                         <th class="col-md-2 col-sm-2" data-i18n="Name">Name</th>
                         <th class="col-md-2 col-sm-2" data-i18n="Created Date">Created Date</th>
-                        <th class="col-md-1 col-sm-1">
+                        <th class="col-md-1 col-sm-1" title="Email Sent" data-i18n-title="Email Sent">
                             <i class="fa fa-envelope-o"></i>
                         </th>
-                        <th class="col-md-1 col-sm-1">
+                        <th class="col-md-1 col-sm-1" title="Email Opened" data-i18n-title="Email Opened">
                             <i class="fa fa-envelope-open-o"></i>
                         </th>
-                        <th class="col-md-1 col-sm-1">
+                        <th class="col-md-1 col-sm-1" title="Clicked Link" data-i18n-title="Clicked Link">
                             <i class="fa fa-mouse-pointer"></i>
                         </th>
-                        <th class="col-md-1 col-sm-1">
+                        <th class="col-md-1 col-sm-1" title="Submitted Data" data-i18n-title="Submitted Data">
                             <i class="fa fa-exclamation-circle"></i>
                         </th>
-                        <th class="col-md-1 col-sm-1">
+                        <th class="col-md-1 col-sm-1" title="Email Reported" data-i18n-title="Email Reported">
                             <i class="fa fa-bullhorn"></i>
                         </th>
                         <th class="col-md-1 col-sm-1" data-i18n="Status">Status</th>

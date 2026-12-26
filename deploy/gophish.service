@@ -1,0 +1,37 @@
+[Unit]
+Description=Gophish Enterprise Security Awareness Platform
+Documentation=https://github.com/IKUN-PEPE/gophish
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gophish
+Group=gophish
+WorkingDirectory=/opt/gophish
+ExecStart=/opt/gophish/gophish --config /opt/gophish/config.json
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=15s
+LimitNOFILE=65535
+
+# Allow binding to privileged ports 80/443 without running as root
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+# Systemd sandboxing & hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/gophish
+
+# Optional environment overrides file
+EnvironmentFile=-/etc/gophish/gophish.env
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=gophish
+
+[Install]
+WantedBy=multi-user.target

@@ -90,8 +90,13 @@
                         <tbody>
                         </tbody>
                     </table>
-                    <button type="button" data-toggle="modal" data-backdrop="static" data-target="#sendTestEmailModal"
-                        class="btn btn-primary"><i class="fa fa-envelope"></i> <span data-i18n="Send Test Email">Send Test Email</span></button>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;">
+                        <button type="button" data-toggle="modal" data-backdrop="static" data-target="#sendTestEmailModal"
+                            class="btn btn-primary"><i class="fa fa-envelope"></i> <span data-i18n="Send Test Email">Send Test Email</span></button>
+                        <button type="button" id="diagnoseSmtpBtn" onclick="diagnoseSMTP()"
+                            class="btn btn-default"><i class="fa fa-stethoscope"></i> <span data-i18n="Diagnose SMTP & DNS">Diagnose SMTP &amp; DNS</span></button>
+                    </div>
+                    <div id="smtpDiagResults" class="gp-diag-box"></div>
                 </form>
             </div>
             <div class="modal-footer">

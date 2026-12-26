@@ -178,11 +178,10 @@ var deleteGroup = function (id) {
                 i18n.t('Group Deleted!'),
                 i18n.t('This group has been deleted!'),
                 'success'
-            );
+            ).then(function () {
+                location.reload()
+            })
         }
-        $('button:contains("OK")').on('click', function () {
-            location.reload()
-        })
     })
 }
 

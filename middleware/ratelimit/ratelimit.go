@@ -7,6 +7,7 @@ import (
 	"time"
 
 	log "github.com/gophish/gophish/logger"
+	"github.com/sirupsen/logrus"
 	"golang.org/x/time/rate"
 )
 
@@ -27,13 +28,15 @@ type bucket struct {
 	lastSeen time.Time
 }
 
-// PostLimiter is a simple rate limiting middleware which only allows n POST
-// requests per minute.
+// PostLimiter is a rate limiting middleware which only allows n POST
+// requests per minute per client IP.
 type PostLimiter struct {
 	visitors        map[string]*bucket
 	requestLimit    int
 	cleanupInterval time.Duration
 	expiry          time.Duration
+	stopCh          chan struct{}
+	stopOnce        sync.Once
 	sync.RWMutex
 }
 
@@ -44,7 +47,9 @@ type PostLimiterOption func(*PostLimiter)
 // WithRequestsPerMinute sets the number of requests to allow per minute.
 func WithRequestsPerMinute(requestLimit int) PostLimiterOption {
 	return func(p *PostLimiter) {
-		p.requestLimit = requestLimit
+		if requestLimit > 0 {
+			p.requestLimit = requestLimit
+		}
 	}
 }
 
@@ -52,7 +57,9 @@ func WithRequestsPerMinute(requestLimit int) PostLimiterOption {
 // the rate limit client list
 func WithCleanupInterval(interval time.Duration) PostLimiterOption {
 	return func(p *PostLimiter) {
-		p.cleanupInterval = interval
+		if interval > 0 {
+			p.cleanupInterval = interval
+		}
 	}
 }
 
@@ -60,7 +67,9 @@ func WithCleanupInterval(interval time.Duration) PostLimiterOption {
 // considered stale.
 func WithExpiry(expiry time.Duration) PostLimiterOption {
 	return func(p *PostLimiter) {
-		p.expiry = expiry
+		if expiry > 0 {
+			p.expiry = expiry
+		}
 	}
 }
 
@@ -71,6 +80,7 @@ func NewPostLimiter(opts ...PostLimiterOption) *PostLimiter {
 		requestLimit:    DefaultRequestsPerMinute,
 		cleanupInterval: DefaultCleanupInterval,
 		expiry:          DefaultExpiry,
+		stopCh:          make(chan struct{}),
 	}
 	for _, opt := range opts {
 		opt(limiter)
@@ -79,10 +89,27 @@ func NewPostLimiter(opts ...PostLimiterOption) *PostLimiter {
 	return limiter
 }
 
+// Stop terminates the background cleanup goroutine cleanly.
+func (limiter *PostLimiter) Stop() {
+	limiter.stopOnce.Do(func() {
+		close(limiter.stopCh)
+	})
+}
+
 func (limiter *PostLimiter) pollCleanup() {
-	ticker := time.NewTicker(time.Duration(limiter.cleanupInterval) * time.Second)
-	for range ticker.C {
-		limiter.Cleanup()
+	interval := limiter.cleanupInterval
+	if interval <= 0 {
+		interval = DefaultCleanupInterval
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-limiter.stopCh:
+			return
+		case <-ticker.C:
+			limiter.Cleanup()
+		}
 	}
 }
 
@@ -90,8 +117,8 @@ func (limiter *PostLimiter) pollCleanup() {
 func (limiter *PostLimiter) Cleanup() {
 	limiter.Lock()
 	defer limiter.Unlock()
-	for ip, bucket := range limiter.visitors {
-		if time.Since(bucket.lastSeen) >= limiter.expiry {
+	for ip, b := range limiter.visitors {
+		if time.Since(b.lastSeen) >= limiter.expiry {
 			delete(limiter.visitors, ip)
 		}
 	}
@@ -100,33 +127,32 @@ func (limiter *PostLimiter) Cleanup() {
 func (limiter *PostLimiter) addBucket(ip string) *bucket {
 	limiter.Lock()
 	defer limiter.Unlock()
+	if existing, ok := limiter.visitors[ip]; ok {
+		return existing
+	}
 	limit := rate.NewLimiter(rate.Every(time.Minute/time.Duration(limiter.requestLimit)), limiter.requestLimit)
 	b := &bucket{
-		limiter: limit,
+		limiter:  limit,
+		lastSeen: time.Now(),
 	}
 	limiter.visitors[ip] = b
 	return b
 }
 
 func (limiter *PostLimiter) allow(ip string) bool {
-	// Check if we have a limiter already active for this clientIP
 	limiter.RLock()
-	bucket, exists := limiter.visitors[ip]
+	b, exists := limiter.visitors[ip]
 	limiter.RUnlock()
 	if !exists {
-		bucket = limiter.addBucket(ip)
+		b = limiter.addBucket(ip)
 	}
-	// Update the lastSeen for this bucket to assist with cleanup
 	limiter.Lock()
 	defer limiter.Unlock()
-	bucket.lastSeen = time.Now()
-	return bucket.limiter.Allow()
+	b.lastSeen = time.Now()
+	return b.limiter.Allow()
 }
 
 // Limit enforces the configured rate limit for POST requests.
-//
-// TODO: Change the return value to an http.Handler when we clean up the
-// way Gophish routing is done.
 func (limiter *PostLimiter) Limit(next http.Handler) http.HandlerFunc {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		clientIP, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -134,7 +160,11 @@ func (limiter *PostLimiter) Limit(next http.Handler) http.HandlerFunc {
 			clientIP = r.RemoteAddr
 		}
 		if r.Method == http.MethodPost && !limiter.allow(clientIP) {
-			log.Error("")
+			log.WithFields(logrus.Fields{
+				"client_ip": clientIP,
+				"path":      r.URL.Path,
+			}).Warn("Rate limit exceeded for POST request")
+			w.Header().Set("Retry-After", "60")
 			http.Error(w, http.StatusText(http.StatusTooManyRequests), http.StatusTooManyRequests)
 			return
 		}

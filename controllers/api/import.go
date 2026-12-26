@@ -6,8 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
+	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"time"
 
 	"github.com/PuerkitoBio/goquery"
 	"github.com/gophish/gophish/dialer"
@@ -17,14 +21,23 @@ import (
 	"github.com/jordan-wright/email"
 )
 
+const (
+	siteCloneTimeout      = 15 * time.Second
+	siteCloneMaxBodyBytes = 10 << 20 // 10 MB safety limit
+)
+
 type cloneRequest struct {
 	URL              string `json:"url"`
 	IncludeResources bool   `json:"include_resources"`
 }
 
 func (cr *cloneRequest) validate() error {
-	if cr.URL == "" {
+	if strings.TrimSpace(cr.URL) == "" {
 		return errors.New("No URL Specified")
+	}
+	parsed, err := url.Parse(cr.URL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return errors.New("Invalid URL: must be a valid http or https URL")
 	}
 	return nil
 }
@@ -68,10 +81,10 @@ func (as *Server) ImportEmail(w http.ResponseWriter, r *http.Request) {
 	e, err := email.NewEmailFromReader(strings.NewReader(ir.Content))
 	if err != nil {
 		log.Error(err)
+		JSONResponse(w, models.Response{Success: false, Message: "Error parsing email content: " + err.Error()}, http.StatusBadRequest)
+		return
 	}
-	// If the user wants to convert links to point to
-	// the landing page, let's make it happen by changing up
-	// e.HTML
+	// If the user wants to convert links to point to the landing page, rewrite hrefs.
 	if ir.ConvertLinks {
 		d, err := goquery.NewDocumentFromReader(bytes.NewReader(e.HTML))
 		if err != nil {
@@ -96,9 +109,9 @@ func (as *Server) ImportEmail(w http.ResponseWriter, r *http.Request) {
 	JSONResponse(w, er, http.StatusOK)
 }
 
-// ImportSite allows for the importing of HTML from a website
-// Without "include_resources" set, it will merely place a "base" tag
-// so that all resources can be loaded relative to the given URL.
+// ImportSite allows for the importing of HTML from a website.
+// Without "include_resources" set, it inserts a safely escaped <base> tag
+// so relative resources resolve against the origin URL.
 func (as *Server) ImportSite(w http.ResponseWriter, r *http.Request) {
 	cr := cloneRequest{}
 	if r.Method != "POST" {
@@ -121,31 +134,40 @@ func (as *Server) ImportSite(w http.ResponseWriter, r *http.Request) {
 			InsecureSkipVerify: true,
 		},
 	}
-	client := &http.Client{Transport: tr}
-	resp, err := client.Get(cr.URL)
+	client := &http.Client{
+		Transport: tr,
+		Timeout:   siteCloneTimeout,
+	}
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, cr.URL, nil)
 	if err != nil {
 		JSONResponse(w, models.Response{Success: false, Message: err.Error()}, http.StatusBadRequest)
 		return
 	}
-	// Insert the base href tag to better handle relative resources
-	d, err := goquery.NewDocumentFromResponse(resp)
+	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36")
+	resp, err := client.Do(req)
 	if err != nil {
 		JSONResponse(w, models.Response{Success: false, Message: err.Error()}, http.StatusBadRequest)
 		return
 	}
-	// Assuming we don't want to include resources, we'll need a base href
+	defer resp.Body.Close()
+
+	limitedBody := io.LimitReader(resp.Body, siteCloneMaxBodyBytes)
+	d, err := goquery.NewDocumentFromReader(limitedBody)
+	if err != nil {
+		JSONResponse(w, models.Response{Success: false, Message: err.Error()}, http.StatusBadRequest)
+		return
+	}
+	// Insert escaped base href tag to handle relative resources safely
 	if d.Find("head base").Length() == 0 {
-		d.Find("head").PrependHtml(fmt.Sprintf("<base href=\"%s\">", cr.URL))
+		d.Find("head").PrependHtml(fmt.Sprintf("<base href=\"%s\">", html.EscapeString(cr.URL)))
 	}
 	forms := d.Find("form")
 	forms.Each(func(i int, f *goquery.Selection) {
-		// We'll want to store where we got the form from
-		// (the current URL)
-		url := f.AttrOr("action", cr.URL)
-		if !strings.HasPrefix(url, "http") {
-			url = fmt.Sprintf("%s%s", cr.URL, url)
+		actionURL := f.AttrOr("action", cr.URL)
+		if !strings.HasPrefix(actionURL, "http") {
+			actionURL = fmt.Sprintf("%s%s", cr.URL, actionURL)
 		}
-		f.PrependHtml(fmt.Sprintf("<input type=\"hidden\" name=\"__original_url\" value=\"%s\"/>", url))
+		f.PrependHtml(fmt.Sprintf("<input type=\"hidden\" name=\"__original_url\" value=\"%s\"/>", html.EscapeString(actionURL)))
 	})
 	h, err := d.Html()
 	if err != nil {

@@ -129,29 +129,29 @@ $(document).ready(function () {
         $('#lastlogin').attr("disabled", true);
         $('#imapfreq').attr("disabled", true);
         $("#validateimap").attr("disabled", true);  
-        $("#validateimap").html("<i class='fa fa-circle-o-notch fa-spin'></i> Testing...");
+        $("#validateimap").html("<i class='fa fa-circle-o-notch fa-spin'></i> " + i18n.t("Testing..."));
         
         api.IMAP.validate(server).done(function(data) {
             if (data.success == true) {
                 Swal.fire({
-                    title: "Success",
-                    html: "Logged into <b>" + escapeHtml($("#imaphost").val()) + "</b>",
+                    title: i18n.t("Success"),
+                    html: "<b>" + escapeHtml($("#imaphost").val()) + "</b>",
                     type: "success",
                 })
             } else {
                 Swal.fire({
-                    title: "Failed!",
-                    html: "Unable to login to <b>" + escapeHtml($("#imaphost").val()) + "</b>.",
+                    title: i18n.t("Failed"),
+                    html: "<b>" + escapeHtml($("#imaphost").val()) + "</b>",
                     type: "error",
                     showCancelButton: true,
-                    cancelButtonText: "Close",
-                    confirmButtonText: "More Info",
-                    confirmButtonColor: "#428bca",
+                    cancelButtonText: i18n.t("Close"),
+                    confirmButtonText: i18n.t("More Info"),
+                    confirmButtonColor: "#2563eb",
                     allowOutsideClick: false,
                 }).then(function(result) {
                     if (result.value) {
                         Swal.fire({
-                            title: "Error:",
+                            title: i18n.t("Error"),
                             text: data.message,
                         })
                     }
@@ -161,8 +161,8 @@ $(document).ready(function () {
           })
           .fail(function() {
             Swal.fire({
-                title: "Failed!",
-                text: "An unecpected error occured.",
+                title: i18n.t("Failed"),
+                text: i18n.t("An unexpected error occurred."),
                 type: "error",
             })
           })
@@ -233,6 +233,53 @@ $(document).ready(function () {
     $("#use_map").on('change', function () {
         localStorage.setItem('gophish.use_map', JSON.stringify(this.checked))
     })
+
+    function formatUptime(sec) {
+        sec = Math.max(0, parseInt(sec || 0, 10));
+        var d = Math.floor(sec / 86400);
+        var h = Math.floor((sec % 86400) / 3600);
+        var m = Math.floor((sec % 3600) / 60);
+        var s = sec % 60;
+        if (d > 0) return d + 'd ' + h + 'h ' + m + 'm';
+        if (h > 0) return h + 'h ' + m + 'm';
+        if (m > 0) return m + 'm ' + s + 's';
+        return s + 's';
+    }
+
+    function loadSystemStatus() {
+        if (!$("#systemStatus").length) return;
+        api.system.status()
+            .success(function (st) {
+                var healthy = st.status === 'healthy';
+                $("#sysStatusBadge")
+                    .removeClass('label-info label-success label-danger')
+                    .addClass(healthy ? 'label-success' : 'label-danger')
+                    .text(i18n.t(healthy ? 'Healthy' : 'Degraded'));
+                $("#sys-version").text(st.version || '-');
+                $("#sys-go-runtime").text(st.go_version || '-');
+                $("#sys-uptime").text(formatUptime(st.uptime_seconds));
+                $("#sys-os-arch").text((st.os || '') + '/' + (st.arch || ''));
+                $("#sys-memory").text((st.memory_alloc_mb || 0).toFixed(1) + ' MB');
+                $("#sys-goroutines").text('Goroutines: ' + (st.goroutines || 0));
+                $("#sys-db-ok")
+                    .text(i18n.t(st.database_ok ? 'Connected' : 'Disconnected'))
+                    .css('color', st.database_ok ? 'var(--gp-success)' : 'var(--gp-danger)');
+                var c = st.counts || {};
+                $("#sys-queued-mail").text(i18n.t('Queued emails') + ': ' + (c.queued_maillogs || 0));
+                $("#cnt-campaigns").text(c.campaigns || 0);
+                $("#cnt-groups").text(c.groups || 0);
+                $("#cnt-templates").text(c.templates || 0);
+                $("#cnt-pages").text(c.landing_pages || 0);
+                $("#cnt-smtp").text(c.sending_profiles || 0);
+                $("#cnt-audit").text(c.audit_logs || 0);
+            })
+            .error(function () {
+                $("#sysStatusBadge").removeClass('label-info label-success').addClass('label-danger').text(i18n.t('Degraded'));
+            });
+    }
+
+    $("#systemstatustab").on('click', loadSystemStatus);
+    $("#refreshSystemStatus").on('click', loadSystemStatus);
 
     loadIMAPSettings()
 })

@@ -128,11 +128,10 @@ const deleteUser = (id) => {
                 i18n.t('User Deleted!'),
                 i18n.t("This user has been deleted!"),
                 'success'
-            );
+            ).then(function () {
+                location.reload()
+            })
         }
-        $('button:contains("OK")').on('click', function () {
-            location.reload()
-        })
     })
 }
 

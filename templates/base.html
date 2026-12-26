@@ -1,75 +1,99 @@
 {{ define "base" }}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Gophish - Phishing Toolkit">
-    <meta name="author" content="Jordan Wright (http://github.com/jordan-wright)">
+    <meta name="description" content="Gophish Enterprise - Security Awareness & Phishing Simulation Platform">
+    <meta name="author" content="Gophish">
     <link rel="shortcut icon" href="/images/favicon.ico">
 
-    <title>{{ .Title }} - Gophish</title>
+    <title>{{ .Title }} - Gophish Enterprise</title>
 
+    <script>
+        (function () {
+            try {
+                var pref = localStorage.getItem('gophish_theme') || 'system';
+                var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme-pref', pref);
+            } catch (e) {}
+        })();
+    </script>
     <link href="/css/dist/gophish.css" rel="stylesheet" type="text/css">
-    <link href='https://fonts.googleapis.com/css?family=Roboto:700,500' rel='stylesheet' type='text/css'>
-    <link href='https://fonts.googleapis.com/css?family=Source+Sans+Pro:400,300,600,700' rel='stylesheet' type='text/css'>
     <script>
         {{if .User}}
-    var user = {
-        api_key : {{ .User.ApiKey }},
-        username : {{ .User.Username }}
-    }
-    {{end}}
-    {{if .Token}}
+        var user = {
+            api_key : {{ .User.ApiKey }},
+            username : {{ .User.Username }},
+            is_admin : {{ .ModifySystem }}
+        }
+        {{end}}
+        {{if .Token}}
         var csrf_token = {{.Token}}
-    {{end}}
+        {{end}}
     </script>
 </head>
 
 <body>
-    <div class="navbar navbar-inverse navbar-fixed-top" role="navigation">
+    <a class="gp-skip-link" href="#main-content" data-i18n="Skip to content">Skip to content</a>
+    <nav class="navbar navbar-inverse navbar-fixed-top" role="navigation" aria-label="Top Navigation">
         <div class="container-fluid">
             <div class="navbar-header">
-                <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+                <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse" aria-label="Toggle navigation">
                     <span class="sr-only">Toggle navigation</span>
                     <span class="icon-bar"></span>
                     <span class="icon-bar"></span>
                     <span class="icon-bar"></span>
                 </button>
-                <img class="navbar-logo" src="/images/logo_inv_small.png" />
-                <a class="navbar-brand" href="/">&nbsp;gophish</a>
+                <a class="navbar-brand" href="/">
+                    <img class="navbar-logo" src="/images/logo_purple.png" alt="Gophish logo" />
+                    <span>Gophish</span>
+                    <span class="gp-brand-badge" data-i18n="Enterprise">Enterprise</span>
+                </a>
             </div>
             <div class="navbar-collapse collapse">
                 <ul class="nav navbar-nav navbar-right">
+                    <li class="dropdown">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
+                            <i class="fa fa-sliders"></i> <span data-i18n="Appearance">Appearance</span> <span class="caret"></span>
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a href="#" class="gp-theme-option" data-theme-val="system" data-i18n="System Theme">System</a></li>
+                            <li><a href="#" class="gp-theme-option" data-theme-val="light" data-i18n="Light Theme">Light</a></li>
+                            <li><a href="#" class="gp-theme-option" data-theme-val="dark" data-i18n="Dark Theme">Dark</a></li>
+                        </ul>
+                    </li>
                     <li>
-                        <a href="javascript:void(0);" onclick="i18n.toggleLang();" id="lang-toggle-btn" class="btn btn-link" style="color: #cbd5e1; text-decoration: none; padding-top: 15px; padding-bottom: 15px;">
+                        <a href="javascript:void(0);" onclick="i18n.toggleLang();" id="lang-toggle-btn" class="btn btn-link">
                             <i class="fa fa-globe"></i> 中文 / En
                         </a>
                     </li>
                     <li>
                         {{if .User}}
                         <div class="btn-group" id="navbar-dropdown">
-                            <a class="btn btn-primary" href="/settings"><i class="fa fa-user"></i> {{.User.Username}}</a>
-                            <a class="btn btn-primary dropdown-toggle" href="/logout">
+                            <a class="btn btn-default" href="/settings"><i class="fa fa-user"></i> {{.User.Username}}</a>
+                            <a class="btn btn-default" href="/logout" data-toggle="tooltip" data-placement="bottom" title="Logout" data-i18n-title="Logout">
                                 <i class="fa fa-sign-out"></i>
                             </a>
                         </div>
                         {{else}}
-                        <a href="/login">
-                            <button type="button" class="btn btn-primary">Login</button>
-                        </a>
+                        <a href="/login" class="btn btn-primary" data-i18n="Login">Login</a>
                         {{end}}
                     </li>
                 </ul>
             </div>
         </div>
-    </div>
+    </nav>
     {{template "nav" .}}
-    {{template "body" .}}
+    <main id="main-content">
+        {{template "body" .}}
+    </main>
     <!-- Placed at the end of the document so the pages load faster -->
     <script src="/js/dist/vendor.min.js"></script>
+    <script src="/js/dist/app/theme.min.js"></script>
     <script src="/js/dist/app/i18n.min.js"></script>
     <script src="/js/dist/app/gophish.min.js"></script>
     {{template "scripts" .}}

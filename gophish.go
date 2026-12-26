@@ -1,36 +1,19 @@
 package main
 
 /*
-gophish - Open-Source Phishing Framework
+gophish - Enterprise Phishing Simulation & Security Awareness Platform
 
 The MIT License (MIT)
 
 Copyright (c) 2013 Jordan Wright
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
 */
 import (
 	"fmt"
-	"io/ioutil"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
+	"syscall"
 
 	"gopkg.in/alecthomas/kingpin.v2"
 
@@ -59,87 +42,98 @@ var (
 
 func main() {
 	// Load the version
-
-	version, err := ioutil.ReadFile("./VERSION")
+	versionBytes, err := os.ReadFile("./VERSION")
 	if err != nil {
 		log.Fatal(err)
 	}
-	kingpin.Version(string(version))
+	version := strings.TrimSpace(string(versionBytes))
+	kingpin.Version(version)
 
 	// Parse the CLI flags and load the config
 	kingpin.CommandLine.HelpFlag.Short('h')
 	kingpin.Parse()
 
-	// Load the config
+	// Load and validate the config (including 12-factor env overrides)
 	conf, err := config.LoadConfig(*configPath)
-	// Just warn if a contact address hasn't been configured
 	if err != nil {
 		log.Fatal(err)
+	}
+	if err := conf.Validate(); err != nil {
+		log.Fatalf("Invalid configuration: %v", err)
 	}
 	if conf.ContactAddress == "" {
 		log.Warnf("No contact address has been configured.")
 		log.Warnf("Please consider adding a contact_address entry in your config.json")
 	}
-	config.Version = string(version)
+	config.Version = version
 
-	// Configure our various upstream clients to make sure that we restrict
-	// outbound connections as needed.
+	// Configure outbound SSRF dialer restrictions
 	dialer.SetAllowedHosts(conf.AdminConf.AllowedInternalHosts)
 	webhook.SetTransport(&http.Transport{
 		DialContext: dialer.Dialer().DialContext,
 	})
 
-	err = log.Setup(conf.Logging)
-	if err != nil {
+	if err = log.Setup(conf.Logging); err != nil {
 		log.Fatal(err)
 	}
 
-	// Provide the option to disable the built-in mailer
-	// Setup the global variables and settings
-	err = models.Setup(conf)
-	if err != nil {
+	// Setup database connection pool & run pure-Go migrations
+	if err = models.Setup(conf); err != nil {
 		log.Fatal(err)
 	}
 
-	// Unlock any maillogs that may have been locked for processing
-	// when Gophish was last shutdown.
-	err = models.UnlockAllMailLogs()
-	if err != nil {
+	// Unlock any maillogs that may have been locked when Gophish last shut down
+	if err = models.UnlockAllMailLogs(); err != nil {
 		log.Fatal(err)
 	}
 
-	// Create our servers
+	// Configure session cookies & CORS allowlist
+	adminConfig := conf.AdminConf
+	middleware.ConfigureSessionStore(adminConfig.SessionKey, adminConfig.UseTLS)
+	middleware.SetCORSAllowedOrigins(adminConfig.CORSAllowedOrigins)
+
+	// Create servers
 	adminOptions := []controllers.AdminServerOption{}
 	if *disableMailer {
 		adminOptions = append(adminOptions, controllers.WithWorker(nil))
 	}
-	adminConfig := conf.AdminConf
 	adminServer := controllers.NewAdminServer(adminConfig, adminOptions...)
-	middleware.Store.Options.Secure = adminConfig.UseTLS
 
 	phishConfig := conf.PhishConf
-	phishServer := controllers.NewPhishingServer(phishConfig)
+	phishServer := controllers.NewPhishingServer(
+		phishConfig,
+		controllers.WithContactAddress(conf.ContactAddress),
+	)
 
 	imapMonitor := imap.NewMonitor()
-	if *mode == "admin" || *mode == "all" {
+	if *mode == modeAdmin || *mode == modeAll {
 		go adminServer.Start()
 		go imapMonitor.Start()
 	}
-	if *mode == "phish" || *mode == "all" {
+	if *mode == modePhish || *mode == modeAll {
 		go phishServer.Start()
 	}
 
-	// Handle graceful shutdown
+	// Handle graceful shutdown for both SIGINT (Ctrl+C) and SIGTERM (Docker/K8s/Systemd)
 	c := make(chan os.Signal, 1)
-	signal.Notify(c, os.Interrupt)
-	<-c
-	log.Info("CTRL+C Received... Gracefully shutting down servers")
+	signal.Notify(c, os.Interrupt, syscall.SIGTERM)
+	sig := <-c
+	log.Infof("Received signal %s... Gracefully shutting down servers", sig)
 	if *mode == modeAdmin || *mode == modeAll {
-		adminServer.Shutdown()
-		imapMonitor.Shutdown()
+		if err := adminServer.Shutdown(); err != nil {
+			log.Errorf("Error shutting down admin server: %v", err)
+		}
+		if err := imapMonitor.Shutdown(); err != nil {
+			log.Errorf("Error shutting down IMAP monitor: %v", err)
+		}
 	}
 	if *mode == modePhish || *mode == modeAll {
-		phishServer.Shutdown()
+		if err := phishServer.Shutdown(); err != nil {
+			log.Errorf("Error shutting down phishing server: %v", err)
+		}
 	}
-
+	if err := models.Close(); err != nil {
+		log.Errorf("Error closing database: %v", err)
+	}
+	log.Info("Gophish shutdown complete")
 }

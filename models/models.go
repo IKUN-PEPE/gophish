@@ -6,19 +6,17 @@ import (
 	"crypto/x509"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"os"
+	"strings"
 	"time"
-
-	"bitbucket.org/liamstask/goose/lib/goose"
 
 	mysql "github.com/go-sql-driver/mysql"
 	"github.com/gophish/gophish/auth"
 	"github.com/gophish/gophish/config"
+	"github.com/gophish/gophish/dbdriver"
 
 	log "github.com/gophish/gophish/logger"
 	"github.com/jinzhu/gorm"
-	_ "github.com/mattn/go-sqlite3" // Blank import needed to import sqlite3
 )
 
 var db *gorm.DB
@@ -81,21 +79,20 @@ func generateSecureKey() string {
 	return fmt.Sprintf("%x", k)
 }
 
-func chooseDBDriver(name, openStr string) goose.DBDriver {
-	d := goose.DBDriver{Name: name, OpenStr: openStr}
-
-	switch name {
-	case "mysql":
-		d.Import = "github.com/go-sql-driver/mysql"
-		d.Dialect = &goose.MySqlDialect{}
-
-	// Default database is sqlite3
-	default:
-		d.Import = "github.com/mattn/go-sqlite3"
-		d.Dialect = &goose.Sqlite3Dialect{}
+// Ping verifies database connectivity for /readyz health checks.
+func Ping() error {
+	if db == nil {
+		return fmt.Errorf("database not initialized")
 	}
+	return db.DB().Ping()
+}
 
-	return d
+// Close gracefully closes the database connection pool on shutdown.
+func Close() error {
+	if db == nil {
+		return nil
+	}
+	return db.Close()
 }
 
 func createTemporaryPassword(u *User) error {
@@ -133,25 +130,13 @@ func createTemporaryPassword(u *User) error {
 func Setup(c *config.Config) error {
 	// Setup the package-scoped config
 	conf = c
-	// Setup the goose configuration
-	migrateConf := &goose.DBConf{
-		MigrationsDir: conf.MigrationsPath,
-		Env:           "production",
-		Driver:        chooseDBDriver(conf.DBName, conf.DBPath),
-	}
-	// Get the latest possible migration
-	latest, err := goose.GetMostRecentDBVersion(migrateConf.MigrationsDir)
-	if err != nil {
-		log.Error(err)
-		return err
-	}
 
 	// Register certificates for tls encrypted db connections
 	if conf.DBSSLCaPath != "" {
 		switch conf.DBName {
 		case "mysql":
 			rootCertPool := x509.NewCertPool()
-			pem, err := ioutil.ReadFile(conf.DBSSLCaPath)
+			pem, err := os.ReadFile(conf.DBSSLCaPath)
 			if err != nil {
 				log.Error(err)
 				return err
@@ -163,13 +148,12 @@ func Setup(c *config.Config) error {
 			mysql.RegisterTLSConfig("ssl_ca", &tls.Config{
 				RootCAs: rootCertPool,
 			})
-			// Default database is sqlite3, which supports no tls, as connection
-			// is file based
 		default:
 		}
 	}
 
 	// Open our database connection
+	var err error
 	i := 0
 	for {
 		db, err = gorm.Open(conf.DBName, conf.DBPath)
@@ -186,13 +170,33 @@ func Setup(c *config.Config) error {
 	}
 	db.LogMode(false)
 	db.SetLogger(log.Logger)
-	db.DB().SetMaxOpenConns(1)
-	if err != nil {
-		log.Error(err)
-		return err
+	if conf.DBName == "mysql" {
+		db.DB().SetMaxOpenConns(25)
+		db.DB().SetMaxIdleConns(10)
+		db.DB().SetConnMaxLifetime(5 * time.Minute)
+		db.DB().SetConnMaxIdleTime(2 * time.Minute)
+	} else {
+		// SQLite uses a single writer connection to prevent SQLITE_BUSY lock errors
+		// and preserve shared state for ":memory:" test databases.
+		db.DB().SetMaxOpenConns(1)
+		isMemory := conf.DBPath == ":memory:" || strings.Contains(conf.DBPath, "mode=memory")
+		if _, pErr := db.DB().Exec("PRAGMA busy_timeout = 5000;"); pErr != nil {
+			log.Warnf("failed to set sqlite busy_timeout: %v", pErr)
+		}
+		if _, pErr := db.DB().Exec("PRAGMA foreign_keys = ON;"); pErr != nil {
+			log.Warnf("failed to set sqlite foreign_keys: %v", pErr)
+		}
+		if !isMemory {
+			if _, pErr := db.DB().Exec("PRAGMA journal_mode = WAL;"); pErr != nil {
+				log.Warnf("failed to set sqlite WAL mode: %v", pErr)
+			}
+			if _, pErr := db.DB().Exec("PRAGMA synchronous = NORMAL;"); pErr != nil {
+				log.Warnf("failed to set sqlite synchronous mode: %v", pErr)
+			}
+		}
 	}
-	// Migrate up to the latest version
-	err = goose.RunMigrationsOnDb(migrateConf, migrateConf.MigrationsDir, latest, db.DB())
+	// Migrate up to the latest version using pure-Go goose-compatible migrator
+	err = dbdriver.MigrateUp(db.DB(), conf.DBName, conf.MigrationsPath)
 	if err != nil {
 		log.Error(err)
 		return err

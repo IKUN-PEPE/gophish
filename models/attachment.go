@@ -5,12 +5,13 @@ import (
 	"bytes"
 	"encoding/base64"
 	"io"
-	"io/ioutil"
 	"net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
 )
+
+var wordEscapedVarRegex = regexp.MustCompile(`%7b%7b\.([a-zA-Z]+)%7d%7d`)
 
 // Attachment contains the fields and methods for
 // an email attachment
@@ -87,11 +88,13 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (io.Reader, erro
 		for _, zipFile := range zipReader.File {
 			ff, err := zipFile.Open()
 			if err != nil {
+				zipWriter.Close()
 				return nil, err
 			}
-			defer ff.Close()
-			contents, err := ioutil.ReadAll(ff)
+			contents, err := io.ReadAll(ff)
+			ff.Close()
 			if err != nil {
+				zipWriter.Close()
 				return nil, err
 			}
 			subFileExtension := filepath.Ext(zipFile.Name)
@@ -99,8 +102,7 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (io.Reader, erro
 			if subFileExtension == ".xml" || subFileExtension == ".rels" { // Ignore other files, e.g binary ones and images
 				// First we look for instances where Word has URL escaped our template variables. This seems to happen when inserting a remote image, converting {{.Foo}} to %7b%7b.foo%7d%7d.
 				// See https://stackoverflow.com/questions/68287630/disable-url-encoding-for-includepicture-in-microsoft-word
-				rx, _ := regexp.Compile("%7b%7b.([a-zA-Z]+)%7d%7d")
-				contents := rx.ReplaceAllFunc(contents, func(m []byte) []byte {
+				contents = wordEscapedVarRegex.ReplaceAllFunc(contents, func(m []byte) []byte {
 					d, err := url.QueryUnescape(string(m))
 					if err != nil {
 						return m
@@ -111,7 +113,7 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (io.Reader, erro
 				// For each file apply the template.
 				tFile, err = ExecuteTemplate(string(contents), ptx)
 				if err != nil {
-					zipWriter.Close() // Don't use defer when writing files https://www.joeshaw.org/dont-defer-close-on-writable-files/
+					zipWriter.Close()
 					return nil, err
 				}
 				// Check if the subfile changed. We only need this to be set once to know in the future to check the 'parent' file
@@ -119,12 +121,12 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (io.Reader, erro
 					a.vanillaFile = false
 				}
 			} else {
-				tFile = string(contents) // Could move this to the declaration of tFile, but might be confusing to read
+				tFile = string(contents)
 			}
-			// Write new Word archive
+			// Write new Office archive entry
 			newZipFile, err := zipWriter.Create(zipFile.Name)
 			if err != nil {
-				zipWriter.Close() // Don't use defer when writing files https://www.joeshaw.org/dont-defer-close-on-writable-files/
+				zipWriter.Close()
 				return nil, err
 			}
 			_, err = newZipFile.Write([]byte(tFile))
@@ -137,7 +139,7 @@ func (a *Attachment) ApplyTemplate(ptx PhishingTemplateContext) (io.Reader, erro
 		return bytes.NewReader(newZipArchive.Bytes()), err
 
 	case ".txt", ".html", ".ics":
-		b, err := ioutil.ReadAll(decodedAttachment)
+		b, err := io.ReadAll(decodedAttachment)
 		if err != nil {
 			return nil, err
 		}

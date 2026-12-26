@@ -116,6 +116,9 @@ func (as *Server) Users(w http.ResponseWriter, r *http.Request) {
 			JSONResponse(w, models.Response{Success: false, Message: err.Error()}, http.StatusInternalServerError)
 			return
 		}
+		if actor, ok := ctx.Get(r, "user").(models.User); ok {
+			models.RecordRequestAudit(r, actor.Id, actor.Username, "user_created", "user", strconv.FormatInt(user.Id, 10), user.Username+" ("+role.Slug+")")
+		}
 		JSONResponse(w, user, http.StatusOK)
 		return
 	}
@@ -154,6 +157,7 @@ func (as *Server) User(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Infof("Deleted user account for %s", existingUser.Username)
+		models.RecordRequestAudit(r, currentUser.Id, currentUser.Username, "user_deleted", "user", strconv.FormatInt(id, 10), existingUser.Username)
 		JSONResponse(w, models.Response{Success: true, Message: "User deleted Successfully!"}, http.StatusOK)
 	case r.Method == "PUT":
 		ur := &userRequest{}
@@ -222,6 +226,7 @@ func (as *Server) User(w http.ResponseWriter, r *http.Request) {
 			JSONResponse(w, models.Response{Success: false, Message: err.Error()}, http.StatusInternalServerError)
 			return
 		}
+		models.RecordRequestAudit(r, currentUser.Id, currentUser.Username, "user_updated", "user", strconv.FormatInt(existingUser.Id, 10), existingUser.Username+" ("+existingUser.Role.Slug+")")
 		JSONResponse(w, existingUser, http.StatusOK)
 	}
 }

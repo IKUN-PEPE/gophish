@@ -41,6 +41,9 @@ func (as *Server) Campaigns(w http.ResponseWriter, r *http.Request) {
 		if c.Status == models.CampaignInProgress {
 			go as.worker.LaunchCampaign(c)
 		}
+		if u, ok := ctx.Get(r, "user").(models.User); ok {
+			models.RecordRequestAudit(r, u.Id, u.Username, "campaign_created", "campaign", strconv.FormatInt(c.Id, 10), c.Name)
+		}
 		JSONResponse(w, c, http.StatusCreated)
 	}
 }
@@ -78,6 +81,9 @@ func (as *Server) Campaign(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			JSONResponse(w, models.Response{Success: false, Message: "Error deleting campaign"}, http.StatusInternalServerError)
 			return
+		}
+		if u, ok := ctx.Get(r, "user").(models.User); ok {
+			models.RecordRequestAudit(r, u.Id, u.Username, "campaign_deleted", "campaign", strconv.FormatInt(id, 10), c.Name)
 		}
 		JSONResponse(w, models.Response{Success: true, Message: "Campaign deleted successfully!"}, http.StatusOK)
 	}
@@ -131,6 +137,9 @@ func (as *Server) CampaignComplete(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			JSONResponse(w, models.Response{Success: false, Message: "Error completing campaign"}, http.StatusInternalServerError)
 			return
+		}
+		if u, ok := ctx.Get(r, "user").(models.User); ok {
+			models.RecordRequestAudit(r, u.Id, u.Username, "campaign_completed", "campaign", strconv.FormatInt(id, 10), "")
 		}
 		JSONResponse(w, models.Response{Success: true, Message: "Campaign completed successfully!"}, http.StatusOK)
 	}

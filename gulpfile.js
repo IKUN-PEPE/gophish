@@ -52,6 +52,8 @@ scripts = function () {
     // Gophish app files - non-ES6
     return gulp.src([
             app_directory + 'autocomplete.js',
+            app_directory + 'audit.js',
+            app_directory + 'api_docs.js',
             app_directory + 'campaign_results.js',
             app_directory + 'campaigns.js',
             app_directory + 'dashboard.js',
@@ -60,6 +62,7 @@ scripts = function () {
             app_directory + 'sending_profiles.js',
             app_directory + 'settings.js',
             app_directory + 'templates.js',
+            app_directory + 'theme.js',
             app_directory + 'gophish.js',
             app_directory + 'users.js',
             app_directory + 'webhooks.js',
@@ -89,6 +92,7 @@ styles = function () {
             css_directory + 'sweetalert2.min.css',
             css_directory + 'select2.min.css',
             css_directory + 'select2-bootstrap.min.css',
+            css_directory + 'commercial.css',
         ])
         .pipe(cleanCSS({
             compatibilty: 'ie9'

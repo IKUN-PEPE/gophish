@@ -91,13 +91,40 @@ var statsMapping = {
 }
 
 function deleteCampaign(idx) {
-    if (confirm("Delete " + campaigns[idx].name + "?")) {
-        api.campaignId.delete(campaigns[idx].id)
-            .success(function (data) {
-                successFlash(data.message)
+    var t = window.i18n ? function(k){ return window.i18n.t(k); } : function(k){ return k; };
+    Swal.fire({
+        title: t("Are you sure?"),
+        text: t("This will delete the campaign. This can't be undone!"),
+        type: "warning",
+        animation: false,
+        showCancelButton: true,
+        confirmButtonText: t("Delete") + " " + escapeHtml(campaigns[idx].name),
+        cancelButtonText: t("Cancel"),
+        confirmButtonColor: "#dc2626",
+        reverseButtons: true,
+        allowOutsideClick: false,
+        preConfirm: function () {
+            return new Promise(function (resolve, reject) {
+                api.campaignId.delete(campaigns[idx].id)
+                    .success(function () {
+                        resolve()
+                    })
+                    .error(function (data) {
+                        reject(data.responseJSON ? data.responseJSON.message : t("Error"))
+                    })
+            })
+        }
+    }).then(function (result) {
+        if (result.value) {
+            Swal.fire(
+                t('Campaign Deleted!'),
+                t('This campaign has been deleted!'),
+                'success'
+            ).then(function () {
                 location.reload()
             })
-    }
+        }
+    })
 }
 
 /* Renders a pie chart using the provided chartops */
@@ -360,6 +387,28 @@ $(document).ready(function () {
                     $('[data-toggle="tooltip"]').tooltip()
                 })
                 campaignTable.rows.add(campaignRows).draw()
+                // Populate executive KPI summary cards
+                var totalTargets = 0, totalSent = 0, totalClicked = 0, totalSubmitted = 0, totalReported = 0;
+                $.each(campaigns, function (i, c) {
+                    totalTargets += (c.stats.total || 0);
+                    totalSent += (c.stats.sent || 0);
+                    totalClicked += (c.stats.clicked || 0);
+                    totalSubmitted += (c.stats.submitted_data || 0);
+                    totalReported += (c.stats.email_reported || 0);
+                });
+                var denom = totalSent > 0 ? totalSent : (totalTargets > 0 ? totalTargets : 1);
+                var tLabel = window.i18n ? function(k){ return window.i18n.t(k); } : function(k){ return k; };
+                $("#kpi-total-campaigns").text(campaigns.length);
+                $("#kpi-total-targets").text(tLabel("Total targets") + ": " + totalTargets);
+                $("#kpi-emails-sent").text(totalSent);
+                $("#kpi-sent-rate").text((totalTargets > 0 ? Math.round((totalSent / totalTargets) * 100) : 0) + "%");
+                $("#kpi-clicked").text(totalClicked);
+                $("#kpi-clicked-rate").text(((totalClicked / denom) * 100).toFixed(1) + "%");
+                $("#kpi-submitted").text(totalSubmitted);
+                $("#kpi-submitted-rate").text(((totalSubmitted / denom) * 100).toFixed(1) + "%");
+                $("#kpi-reported").text(totalReported);
+                $("#kpi-reported-rate").text(((totalReported / denom) * 100).toFixed(1) + "%");
+
                 // Build the charts
                 generateStatsPieCharts(campaigns)
                 generateTimelineChart(campaigns)

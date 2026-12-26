@@ -1,48 +1,55 @@
 {{define "nav"}}
 <div class="container-fluid">
     <div class="row">
-        <div class="col-sm-3 col-md-2 sidebar">
+        <aside class="col-sm-3 col-md-2 sidebar" aria-label="Sidebar Navigation">
             <ul class="nav nav-sidebar">
+                <li class="gp-nav-section" data-i18n="Overview">Overview</li>
                 <li>
-                    <a href="/" data-i18n="Dashboard">Dashboard</a>
+                    <a href="/"><i class="fa fa-th-large"></i> <span data-i18n="Dashboard">Dashboard</span></a>
                 </li>
                 <li>
-                    <a href="/campaigns" data-i18n="Campaigns">Campaigns</a>
+                    <a href="/campaigns"><i class="fa fa-paper-plane"></i> <span data-i18n="Campaigns">Campaigns</span></a>
+                </li>
+
+                <li class="gp-nav-section" data-i18n="Simulation Assets">Simulation Assets</li>
+                <li>
+                    <a href="/groups"><i class="fa fa-users"></i> <span data-i18n="Users & Groups">Users &amp; Groups</span></a>
                 </li>
                 <li>
-                    <a href="/groups" data-i18n="Users & Groups">Users &amp; Groups</a>
+                    <a href="/templates"><i class="fa fa-envelope-o"></i> <span data-i18n="Email Templates">Email Templates</span></a>
                 </li>
                 <li>
-                    <a href="/templates" data-i18n="Email Templates">Email Templates</a>
+                    <a href="/landing_pages"><i class="fa fa-window-maximize"></i> <span data-i18n="Landing Pages">Landing Pages</span></a>
                 </li>
                 <li>
-                    <a href="/landing_pages" data-i18n="Landing Pages">Landing Pages</a>
+                    <a href="/sending_profiles"><i class="fa fa-server"></i> <span data-i18n="Sending Profiles">Sending Profiles</span></a>
                 </li>
+
+                <li class="gp-nav-section" data-i18n="Configuration">Configuration</li>
                 <li>
-                    <a href="/sending_profiles" data-i18n="Sending Profiles">Sending Profiles</a>
-                </li>
-                <li>
-                    <a href="/settings" data-i18n="Account Settings">Account Settings</a>
+                    <a href="/settings"><i class="fa fa-cog"></i> <span data-i18n="Account Settings">Account Settings</span></a>
                 </li>
                 {{if .ModifySystem}}
                 <li>
-                    <a href="/users"><span data-i18n="User Management">User Management</span><span class="nav-badge badge pull-right" data-i18n="Admin">Admin</span></a>
+                    <a href="/users"><i class="fa fa-user-plus"></i> <span data-i18n="User Management">User Management</span><span class="nav-badge badge pull-right" data-i18n="Admin">Admin</span></a>
                 </li>
                 <li>
-                    <a href="/webhooks"><span data-i18n="Webhooks">Webhooks</span><span class="nav-badge badge pull-right" data-i18n="Admin">Admin</span></a>
+                    <a href="/webhooks"><i class="fa fa-plug"></i> <span data-i18n="Webhooks">Webhooks</span><span class="nav-badge badge pull-right" data-i18n="Admin">Admin</span></a>
+                </li>
+                <li>
+                    <a href="/audit"><i class="fa fa-history"></i> <span data-i18n="Audit Logs">Audit Logs</span><span class="nav-badge badge pull-right" data-i18n="Admin">Admin</span></a>
                 </li>
                 {{end}}
+
+                <li><hr></li>
                 <li>
-                    <hr>
+                    <a href="/api-docs"><i class="fa fa-code"></i> <span data-i18n="API Documentation">API Documentation</span></a>
                 </li>
                 <li>
-                    <a href="https://docs.getgophish.com/user-guide/" data-i18n="User Guide">User Guide</a>
-                </li>
-                <li>
-                    <a href="https://docs.getgophish.com/api-documentation/" data-i18n="API Documentation">API Documentation</a>
+                    <a href="https://docs.getgophish.com/user-guide/" target="_blank" rel="noopener noreferrer"><i class="fa fa-book"></i> <span data-i18n="User Guide">User Guide</span></a>
                 </li>
             </ul>
-        </div>
+        </aside>
     </div>
 </div>
 {{end}}

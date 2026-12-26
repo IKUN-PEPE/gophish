@@ -15,6 +15,7 @@ import (
 	ctx "github.com/gophish/gophish/context"
 	"github.com/gophish/gophish/controllers/api"
 	log "github.com/gophish/gophish/logger"
+	mid "github.com/gophish/gophish/middleware"
 	"github.com/gophish/gophish/models"
 	"github.com/gophish/gophish/util"
 	"github.com/gorilla/handlers"
@@ -58,9 +59,12 @@ type PhishingServer struct {
 // provided options applied.
 func NewPhishingServer(config config.PhishServer, options ...PhishingServerOption) *PhishingServer {
 	defaultServer := &http.Server{
-		ReadTimeout:  10 * time.Second,
-		WriteTimeout: 10 * time.Second,
-		Addr:         config.ListenURL,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+		Addr:              config.ListenURL,
 	}
 	ps := &PhishingServer{
 		server: defaultServer,
@@ -90,12 +94,17 @@ func (ps *PhishingServer) Start() {
 		if err != nil {
 			log.Fatal(err)
 		}
-		log.Infof("Starting phishing server at https://%s", ps.config.ListenURL)
-		log.Fatal(ps.server.ListenAndServeTLS(ps.config.CertPath, ps.config.KeyPath))
+		log.Infof("Starting landing server at https://%s", ps.config.ListenURL)
+		if err := ps.server.ListenAndServeTLS(ps.config.CertPath, ps.config.KeyPath); err != nil && err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+		return
 	}
 	// If TLS isn't configured, just listen on HTTP
-	log.Infof("Starting phishing server at http://%s", ps.config.ListenURL)
-	log.Fatal(ps.server.ListenAndServe())
+	log.Infof("Starting landing server at http://%s", ps.config.ListenURL)
+	if err := ps.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Fatal(err)
+	}
 }
 
 // Shutdown attempts to gracefully shutdown the server.
@@ -124,6 +133,9 @@ func (ps *PhishingServer) registerRoutes() {
 	// Respect X-Forwarded-For and X-Real-IP headers in case we're behind a
 	// reverse proxy.
 	phishHandler = handlers.ProxyHeaders(phishHandler)
+
+	// Guard against unhandled panics
+	phishHandler = mid.RecoverPanic(phishHandler)
 
 	// Setup logging
 	phishHandler = handlers.CombinedLoggingHandler(log.Writer(), phishHandler)
@@ -261,6 +273,7 @@ func (ps *PhishingServer) PhishHandler(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Error(err)
 		http.NotFound(w, r)
+		return
 	}
 	renderPhishResponse(w, r, ptx, p)
 }

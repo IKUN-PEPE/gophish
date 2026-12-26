@@ -13,6 +13,10 @@
                 Settings</a></li>
         <li role="reportingSettings"><a href="#reportingSettings" aria-controls="reportingSettings" role="tab" id="reporttab"
             data-toggle="tab" data-i18n="Reporting Settings">Reporting Settings</a></li>
+        {{if .ModifySystem}}
+        <li role="systemStatus"><a href="#systemStatus" aria-controls="systemStatus" role="tab" id="systemstatustab"
+            data-toggle="tab" data-i18n="System Status">System Status</a></li>
+        {{end}}
     </ul>
     <!-- Tab Panes -->
     <div class="tab-content">
@@ -87,9 +91,19 @@
         </div>
         <div role="tabpanel" class="tab-pane" id="uiSettings">
             <br />
-            <div class="checkbox checkbox-primary">
-                <input id="use_map" type="checkbox">
-                <label for="use_map" data-i18n="Show campaign results map">Show campaign results map</label>
+            <div class="gp-panel" style="max-width:560px;">
+                <div class="form-group">
+                    <label for="theme_select" data-i18n="Appearance">Appearance</label>
+                    <select id="theme_select" class="form-control">
+                        <option value="system" data-i18n="System Theme">System</option>
+                        <option value="light" data-i18n="Light Theme">Light</option>
+                        <option value="dark" data-i18n="Dark Theme">Dark</option>
+                    </select>
+                </div>
+                <div class="checkbox checkbox-primary">
+                    <input id="use_map" type="checkbox">
+                    <label for="use_map" data-i18n="Show campaign results map">Show campaign results map</label>
+                </div>
             </div>
         </div>
         <!-- Reporting Settings Begin -->
@@ -241,6 +255,50 @@
         </form>
         </div>
         <!-- Reporting Settings End -->
+        {{if .ModifySystem}}
+        <div role="tabpanel" class="tab-pane" id="systemStatus">
+            <br />
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+                <span id="sysStatusBadge" class="label label-info" data-i18n="Checking...">Checking...</span>
+                <button type="button" class="btn btn-default btn-sm" id="refreshSystemStatus">
+                    <i class="fa fa-refresh"></i> <span data-i18n="Refresh">Refresh</span>
+                </button>
+            </div>
+            <div class="gp-kpi-grid" id="sysRuntimeGrid">
+                <div class="gp-kpi-card">
+                    <div class="gp-kpi-label" data-i18n="Gophish version">Version</div>
+                    <div class="gp-kpi-value" id="sys-version" style="font-size:20px;">-</div>
+                    <div class="gp-kpi-sub" id="sys-go-runtime">-</div>
+                </div>
+                <div class="gp-kpi-card">
+                    <div class="gp-kpi-label" data-i18n="Uptime">Uptime</div>
+                    <div class="gp-kpi-value" id="sys-uptime" style="font-size:20px;">-</div>
+                    <div class="gp-kpi-sub" id="sys-os-arch">-</div>
+                </div>
+                <div class="gp-kpi-card">
+                    <div class="gp-kpi-label" data-i18n="Memory Usage">Memory Usage</div>
+                    <div class="gp-kpi-value" id="sys-memory" style="font-size:20px;">-</div>
+                    <div class="gp-kpi-sub" id="sys-goroutines">-</div>
+                </div>
+                <div class="gp-kpi-card">
+                    <div class="gp-kpi-label" data-i18n="Database Health">Database Health</div>
+                    <div class="gp-kpi-value" id="sys-db-ok" style="font-size:20px;">-</div>
+                    <div class="gp-kpi-sub" id="sys-queued-mail">-</div>
+                </div>
+            </div>
+            <div class="gp-panel">
+                <h4 style="margin-top:0;margin-bottom:14px;" data-i18n="Platform Inventory">Platform Inventory</h4>
+                <div class="gp-kpi-grid" style="margin-bottom:0;">
+                    <div class="gp-kpi-card"><div class="gp-kpi-label" data-i18n="Campaigns">Campaigns</div><div class="gp-kpi-value" id="cnt-campaigns">0</div></div>
+                    <div class="gp-kpi-card"><div class="gp-kpi-label" data-i18n="Users & Groups">Groups</div><div class="gp-kpi-value" id="cnt-groups">0</div></div>
+                    <div class="gp-kpi-card"><div class="gp-kpi-label" data-i18n="Email Templates">Templates</div><div class="gp-kpi-value" id="cnt-templates">0</div></div>
+                    <div class="gp-kpi-card"><div class="gp-kpi-label" data-i18n="Landing Pages">Landing Pages</div><div class="gp-kpi-value" id="cnt-pages">0</div></div>
+                    <div class="gp-kpi-card"><div class="gp-kpi-label" data-i18n="Sending Profiles">Sending Profiles</div><div class="gp-kpi-value" id="cnt-smtp">0</div></div>
+                    <div class="gp-kpi-card"><div class="gp-kpi-label" data-i18n="Audit Logs">Audit Logs</div><div class="gp-kpi-value" id="cnt-audit">0</div></div>
+                </div>
+            </div>
+        </div>
+        {{end}}
     </div>
 </div>
 {{end}} {{define "scripts"}}

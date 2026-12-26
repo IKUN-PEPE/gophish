@@ -18,6 +18,7 @@ func (as *Server) Reset(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			http.Error(w, "Error setting API Key", http.StatusInternalServerError)
 		} else {
+			models.RecordRequestAudit(r, u.Id, u.Username, "api_key_reset", "user", "", "API key rotated")
 			JSONResponse(w, models.Response{Success: true, Message: "API Key successfully reset!", Data: u.ApiKey}, http.StatusOK)
 		}
 	}

@@ -4,67 +4,84 @@
         <i class="fa fa-spinner fa-spin fa-4x"></i>
     </div>
     <div style="display:none;" id="campaignResults">
-        <div class="row">
+        <div class="row" style="margin:0;">
             <h1 class="page-header" id="page-title">Results for campaign.name</h1>
         </div>
-        <div class="row">
+        <div class="row" style="margin:0 0 20px 0; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
             <a href="/campaigns" class="btn btn-default">
-                <i class="fa fa-arrow-circle-o-left fa-lg"></i> <span data-i18n="Back">Back</span>
+                <i class="fa fa-arrow-circle-o-left"></i> <span data-i18n="Back">Back</span>
             </a>
             <div class="btn-group">
-                <button type="button" id="exportButton" class="btn btn-primary dropdown-toggle" data-toggle="dropdown"
-                    aria-haspopup="true" aria-expanded="true">
+                <button type="button" id="reportButton" class="btn btn-primary dropdown-toggle" data-toggle="dropdown"
+                    aria-haspopup="true" aria-expanded="false">
+                    <i class="fa fa-file-text-o"></i> <span data-i18n="Executive Report">Executive Report</span>
+                    <i class="fa fa-caret-down"></i>
+                </button>
+                <ul class="dropdown-menu" aria-labelledby="reportButton">
+                    <li>
+                        <a href="#" onclick="openExecutiveReport('html', false); return false;" data-i18n="Preview & Print PDF">Preview &amp; Print PDF</a>
+                    </li>
+                    <li>
+                        <a href="#" onclick="openExecutiveReport('html', true); return false;" data-i18n="Download HTML Report">Download HTML Report</a>
+                    </li>
+                    <li>
+                        <a href="#" onclick="openExecutiveReport('json', true); return false;" data-i18n="Export JSON Report">Export JSON Report</a>
+                    </li>
+                </ul>
+            </div>
+            <div class="btn-group">
+                <button type="button" id="exportButton" class="btn btn-default dropdown-toggle" data-toggle="dropdown"
+                    aria-haspopup="true" aria-expanded="false">
                     <i class="fa fa-file-excel-o"></i> <span data-i18n="Export CSV">Export CSV</span>
                     <i class="fa fa-caret-down"></i>
                 </button>
                 <ul class="dropdown-menu" aria-labelledby="exportButton">
                     <li>
-                        <a href="#" onclick="exportAsCSV('results')" data-i18n="Results">Results</a>
+                        <a href="#" onclick="exportAsCSV('results'); return false;" data-i18n="Results">Results</a>
                     </li>
                     <li>
-                        <a href="#" onclick="exportAsCSV('events')" data-i18n="Raw Events">Raw Events</a>
+                        <a href="#" onclick="exportAsCSV('events'); return false;" data-i18n="Raw Events">Raw Events</a>
                     </li>
                 </ul>
             </div>
-            <button id="complete_button" type="button" class="btn btn-blue" data-toggle="tooltip" onclick="completeCampaign()">
+            <button id="complete_button" type="button" class="btn btn-default" data-toggle="tooltip" onclick="completeCampaign()">
                 <i class="fa fa-flag-checkered"></i> <span data-i18n="Complete">Complete</span>
             </button>
             <button type="button" class="btn btn-danger" data-toggle="tooltip" onclick="deleteCampaign()">
-                <i class="fa fa-trash-o fa-lg"></i> <span data-i18n="Delete">Delete</span>
+                <i class="fa fa-trash-o"></i> <span data-i18n="Delete">Delete</span>
             </button>
-            <button id="refresh_btn" type="button" class="btn btn-blue" data-toggle="tooltip" onclick="refresh()">
-                <i class="fa fa-refresh fa-lg"></i> <span data-i18n="Refresh">Refresh</span>
+            <button id="refresh_btn" type="button" class="btn btn-default" data-toggle="tooltip" onclick="refresh()">
+                <i class="fa fa-refresh"></i> <span data-i18n="Refresh">Refresh</span>
             </button>
             <span id="refresh_message">
                 <i class="fa fa-spin fa-spinner"></i> <span data-i18n="Refreshing">Refreshing</span>
             </span>
         </div>
-        <br />
-        <div class="row">
-            <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
-                <div class="row">
-                    <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
-                        <div id="timeline_chart"></div>
-                    </div>
-                </div>
-                <div class="row">
-                    <div style="height:200px;" class="col-lg-1 col-md-1"></div>
-                    <div id="sent_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-                    <div id="opened_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-                    <div id="clicked_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-                    <div id="submitted_data_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-                    <div id="reported_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
-                    <div style="height:200px;" class="col-lg-1 col-md-1"></div>
-                </div>
-                <div class="row" id="resultsMapContainer">
-                    <div class="col-md-6">
-                        <p style="text-align:center;" data-i18n="Targets Map">Targets Map</p>
-                        <div id="resultsMap"></div>
-                    </div>
+        <div class="gp-chart-card">
+            <div class="row">
+                <div class="col-lg-12 col-md-12 col-sm-12 col-xs-12">
+                    <div id="timeline_chart"></div>
                 </div>
             </div>
         </div>
-        <div class="row">
+        <div class="gp-chart-card">
+            <div class="row">
+                <div style="height:200px;" class="col-lg-1 col-md-1"></div>
+                <div id="sent_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div id="opened_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div id="clicked_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div id="submitted_data_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div id="reported_chart" style="height:200px;" class="col-lg-2 col-md-2"></div>
+                <div style="height:200px;" class="col-lg-1 col-md-1"></div>
+            </div>
+        </div>
+        <div class="row" id="resultsMapContainer" style="margin:0;">
+            <div class="gp-chart-card col-md-12">
+                <p style="text-align:center;" data-i18n="Targets Map">Targets Map</p>
+                <div id="resultsMap"></div>
+            </div>
+        </div>
+        <div class="row" style="margin:0;">
             <h2 data-i18n="Details">Details</h2>
             <table id="resultsTable" class="table">
                 <thead>

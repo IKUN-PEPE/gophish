@@ -1,95 +1,104 @@
-![gophish logo](https://raw.github.com/gophish/gophish/master/static/images/gophish_purple.png)
+![gophish logo](static/images/gophish_purple.png)
 
-Gophish 中英双语汉化版 (Bilingual Edition)
-=====================================
+# Gophish Enterprise (企业商用重构版)
 
-[![GitHub release](https://img.shields.io/github/v/release/IKUN-PEPE/gophish?color=blue&label=Release)](https://github.com/IKUN-PEPE/gophish/releases)
-[![Build Status](https://github.com/IKUN-PEPE/gophish/actions/workflows/release.yml/badge.svg)](https://github.com/IKUN-PEPE/gophish/actions)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/IKUN-PEPE/gophish?color=2563EB&label=Release)](https://github.com/IKUN-PEPE/gophish/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/IKUN-PEPE/gophish/ci.yml?label=CI)](https://github.com/IKUN-PEPE/gophish/actions)
+[![Go 1.23+](https://img.shields.io/badge/Go-1.23%2B%20(CGO%3D0)-00ADD8)](go.mod)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> 本项目为开源钓鱼演练框架 **Gophish** 的**中英双语汉化增强版**。
-> 致力于为国内安全团队、红蓝对抗渗透测试人员及企业安全意识培训提供开箱即用、友好易用的中文 Web 控制台界面，并支持随时无缝切换中英文。
-
----
-
-## 🌟 核心特性 (Features)
-
-- 🇨🇳 **全面中文化**：覆盖 Web 管理端所有页面，包括仪表盘 (Dashboard)、钓鱼活动 (Campaigns)、用户与群组 (Users & Groups)、邮件模板 (Email Templates)、钓鱼着陆页 (Landing Pages)、发信配置 (Sending Profiles)、Webhooks 及系统配置 (Settings) 等。
-- 🔄 **中英双语一键切换**：在顶部导航栏提供「中文 / En」语言切换按钮，支持即时热切换，并自动持久化保存到浏览器本地缓存。
-- 📊 **图表与表格全面适配**：集成中文 DataTables 分页搜索包及动态弹窗、通知消息中文化。
-- 🛠️ **预配置远程监听**：管理后台默认监听 `0.0.0.0:3333`，方便直接部署在远程 VPS 或内网测试服务器。
-- 🚀 **全平台预编译发布**：支持 Linux (64/32bit)、Windows (64bit)、macOS 全平台开箱即用。
+> **Gophish Enterprise** 是在开源安全意识演练框架 Gophish 基础上全面面向**企业级商用交付**重构升级的版本：零 CGO 纯 Go 静态编译、企业级安全加固、一键生成高管安全评估报告、合规审计日志、SMTP/DNS 发信诊断、全新深浅双色现代控制台及中英双语支持。
 
 ---
 
-## 🚀 快速开始 (Quick Start)
+## 核心企业能力
 
-### 方式一：下载预编译版本（推荐）
+### 1. 架构与可靠性升级
+- **纯 Go 零 CGO 编译（`CGO_ENABLED=0`）**：使用 `modernc.org/sqlite` 与兼容旧库 `goose_db_version` 的纯 Go 迁移引擎，无需安装 GCC/MinGW，一条命令跨平台编译 Linux (`amd64`/`arm64`)、Windows (`amd64`) 与 macOS (Intel / Apple Silicon)。
+- **数据库高性能优化**：SQLite 自动启用 `WAL` 日志模式、`busy_timeout=5000ms` 和外键约束；MySQL 自动配置生产连接池；仪表盘统计全面重构为单次 `GROUP BY` 批量聚合查询，彻底消除 N+1 查询瓶颈。
+- **全链路生命周期与优雅停机**：监听 `SIGINT` 与 `SIGTERM`（完美适配 Docker / Kubernetes / Systemd），有序关闭 Admin/Landing 服务、限流器清理协程、后台发信 Worker、IMAP 监控与数据库连接池。
+- **高可靠队列与 Webhook**：发信 Worker 具备最大并发信号量与指数退避重连机制；Webhook 推送具备有界并发与 5xx/网络故障自动重试。
+- **12-Factor 环境变量配置**：所有配置项均支持 `GOPHISH_*` 环境变量覆盖，启动阶段自动执行配置完整性校验。
 
-直接前往 [Releases 页面](https://github.com/IKUN-PEPE/gophish/releases) 下载对应系统的预编译压缩包：
+### 2. 企业级安全与合规
+- **OWASP 安全响应头**：全局注入 `Content-Security-Policy`、`X-Frame-Options`、`X-Content-Type-Options`、`Referrer-Policy`、`Permissions-Policy` 以及 HTTPS 下的 `Strict-Transport-Security`。
+- **请求防护与会话加固**：全局 Panic 恢复中间件、可配置请求体大小上限（防内存 OOM DoS）、`X-Request-Id` 全链路追踪、持久化 Cookie 签名/加密密钥（`GOPHISH_ADMIN_SESSION_KEY`）、`SameSite=Lax` 与 `HttpOnly`，以及锁定账号实时拦截（Web + API 同步生效）。
+- **合规安全审计日志 (`/audit`)**：自动记录登录成功/失败、退出、密码变更、API 密钥重置、用户增删改与切换身份、演练战役创建/完成/删除等关键操作，支持筛选与带 UTF-8 BOM 的 Excel 兼容 CSV 导出。
 
-#### 🐧 Linux (Ubuntu / CentOS / Debian)
-```bash
-# 1. 下载解压最新版本 (以 v0.12.1-zh 为例)
-wget https://github.com/IKUN-PEPE/gophish/releases/download/v0.12.1-zh/gophish-v0.12.1-zh-linux-64bit.zip
-unzip gophish-v0.12.1-zh-linux-64bit.zip -d /opt/gophish/
-cd /opt/gophish
+### 3. 商用交付与运维工具
+- **高管安全意识评估报告 (`/api/campaigns/{id}/report`)**：一键生成中英双语可打印 PDF / HTML / JSON 评估报告，内置**安全韧性评分（0–100 / A–F 等级）**、转化漏斗、部门/岗位风险排行、定向整改建议及隐私脱敏明细表。
+- **SMTP 连通性与 SPF/DMARC 诊断 (`/api/smtp/test_connection`)**：在发信配置弹窗内一键检测 SMTP 握手延迟、账号认证，并自动查询发信域名的 **MX / SPF / DMARC** 记录。
+- **自托管交互式 API 文档 (`/api-docs` & `/api/openapi.json`)**：内网离线可用，支持导出 OpenAPI 3.0.3 规范及在线联调 GET 接口。
+- **云原生探针与系统监控**：提供 `/healthz`（存活探针）、`/readyz`（数据库就绪探针）及管理员专用的 `/api/system/status` 实时运行时遥测面板。
 
-# 2. 赋予执行权限并设置初始管理员密码 (强烈推荐预设，避免翻控制台)
-chmod +x gophish
-export GOPHISH_INITIAL_ADMIN_PASSWORD="YourSecurePassword123"
-
-# 3. 启动服务
-./gophish
-```
-
-#### 🪟 Windows
-1. 在 [Releases](https://github.com/IKUN-PEPE/gophish/releases) 下载 `gophish-v0.12.1-zh-windows-64bit.zip` 并解压。
-2. 双击运行 `gophish.exe`（或者在 PowerShell 中通过 `$env:GOPHISH_INITIAL_ADMIN_PASSWORD="YourPassword123"; .\gophish.exe` 启动）。
-
----
-
-## 🔑 登录与使用
-
-- **后台访问地址**：`https://<你的服务器IP或127.0.0.1>:3333`（由于使用自签名证书，请在浏览器中点击高级 -> 继续访问）。
-- **默认用户名**：`admin`
-- **默认密码**：
-  - 如果通过 `GOPHISH_INITIAL_ADMIN_PASSWORD` 环境变量指定过密码，请输入你指定的密码；
-  - 若未指定，请查看初次启动时终端输出的一次性 16 位随机密码（如 `Please login with the username admin and the password xxxxxxxx`）。
-- **语言切换**：登录成功后，点击页面右上角导航栏中的 **「中文 / En」** 即可自由切换。
+### 4. 全新商用现代界面
+- 支持 **浅色商务 / 深色专业 / 跟随系统** 三态主题切换（含 Highcharts 图表联动与防闪屏）。
+- 完整 **简体中文 / 英文** 双语界面与本地化时间/表格/富文本编辑器。
+- **零外部 CDN 阻塞**：移除外部 Google Fonts 依赖，内网及弱网环境毫秒级首屏加载。
 
 ---
 
-## 🛠️ 从源码编译 (Build From Source)
+## 快速部署
 
-如需自行修改二次开发，请确保环境拥有 **Go 1.22+** 以及支持 CGO 的 C 编译器（GCC）：
-
+### 方式一：Docker Compose（推荐）
 ```bash
 git clone https://github.com/IKUN-PEPE/gophish.git
 cd gophish
-go build -v -o gophish
+
+# 可选：预设管理员初始密码与持久会话密钥
+export GOPHISH_INITIAL_ADMIN_PASSWORD="ChangeMeStrongPass!2026"
+export GOPHISH_ADMIN_SESSION_KEY="$(openssl rand -hex 32)"
+export GOPHISH_ADMIN_CSRF_KEY="$(openssl rand -hex 32)"
+
+docker compose up -d --build
+```
+如需使用 MySQL 8 作为数据库后端，可启用 `--profile mysql`。
+
+### 方式二：Linux Systemd 生产部署
+仓库内置了加固版 Systemd 服务文件 [`deploy/gophish.service`](deploy/gophish.service) 与 Nginx 反向代理模板 [`deploy/nginx.conf`](deploy/nginx.conf)：
+```bash
+sudo useradd -r -s /sbin/nologin gophish
+sudo mkdir -p /opt/gophish /etc/gophish
+# 解压发行包到 /opt/gophish 后：
+sudo chown -R gophish:gophish /opt/gophish
+sudo cp deploy/gophish.service /etc/systemd/system/gophish.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now gophish
+```
+
+### 方式三：从源码极速构建（无需 GCC）
+要求：**Go 1.22+**、**Node.js 18+**（仅修改前端静态资源时需要）：
+```bash
+# 1. 构建并压缩前端静态资源（esbuild，耗时 < 200ms）
+npm install
+npm run build
+
+# 2. 编译纯 Go 静态二进制文件
+CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o gophish .
+
+# 3. 运行测试套件
+CGO_ENABLED=0 go test ./...
 ```
 
 ---
 
-## 📜 许可证 (License)
+## 常用环境变量（12-Factor）
 
-本项目基于 [MIT License](LICENSE) 开源，原项目版权归 [Jordan Wright](https://github.com/gophish/gophish) 及 Gophish 贡献者所有。
+| 环境变量 | 说明 | 示例值 |
+|---|---|---|
+| `GOPHISH_INITIAL_ADMIN_PASSWORD` | 首次启动初始 `admin` 密码 | `StrongPass!2026` |
+| `GOPHISH_ADMIN_LISTEN_URL` | 管理后台监听地址 | `0.0.0.0:3333` |
+| `GOPHISH_ADMIN_SESSION_KEY` | 持久化会话密钥（重启不掉登录态） | 32+ 字节随机字符串 |
+| `GOPHISH_ADMIN_CSRF_KEY` | 持久化 CSRF 密钥 | 32+ 字节随机字符串 |
+| `GOPHISH_ADMIN_CORS_ORIGINS` | 限制 API 允许的跨域来源（逗号分隔） | `https://sec.example.com` |
+| `GOPHISH_PHISH_LISTEN_URL` | 演练落地页监听地址 | `0.0.0.0:80` |
+| `GOPHISH_DB_NAME` | 数据库类型（`sqlite3` / `mysql`） | `sqlite3` |
+| `GOPHISH_DB_PATH` | 数据库文件路径或 MySQL DSN | `/opt/gophish/data/gophish.db` |
+| `GOPHISH_LOG_FORMAT` | 日志格式（`text` / `json`） | `json` |
+| `GOPHISH_LOG_LEVEL` | 日志级别（`debug`/`info`/`warn`/`error`） | `info` |
 
 ---
 
-<details>
-<summary><b>English Description (Original README)</b></summary>
+## 合规声明
 
-### Gophish: Open-Source Phishing Toolkit
-
-[Gophish](https://getgophish.com) is an open-source phishing toolkit designed for businesses and penetration testers. It provides the ability to quickly and easily setup and execute phishing engagements and security awareness training.
-
-#### Install
-Installation of Gophish is dead-simple - just download and extract the zip containing the [release for your system](https://github.com/IKUN-PEPE/gophish/releases/), and run the binary.
-
-#### Documentation
-Documentation can be found on [getgophish.com/documentation](http://getgophish.com/documentation).
-
-</details>
-
+本软件仅限用于**已获得明确书面授权**的企业安全意识评估、防钓鱼演练及安全教育培训。使用者须遵守所在地法律法规与企业安全合规政策。基于 [MIT License](LICENSE) 开源。

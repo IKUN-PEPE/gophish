@@ -1,169 +1,176 @@
-name: Build Gophish Release
+name: Build Gophish Enterprise Release
 on:
-    release:
-        types: [created, published]
-    push:
-        tags:
-            - 'v*'
-    workflow_dispatch:
+  release:
+    types: [created, published]
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
 
 permissions:
-    contents: write
+  contents: write
 
 jobs:
-    build:
-        name: Build Binary
-        runs-on: ${{ matrix.os }}
-        strategy:
-            matrix:
-                os: [windows-latest, ubuntu-latest, macos-latest]
-                arch: ['386', amd64]
-                # We sometimes use different verbiage for things (e.g. "darwin"
-                # for the GOOS build flag and "osx" in the actual release ZIP).
-                # We need to specify those here.
-                include:
-                    - os: windows-latest
-                      goos: windows
-                      bin: 'gophish.exe'
-                      releaseos: windows
-                    - os: ubuntu-latest
-                      goos: linux
-                      bin: 'gophish'
-                      releaseos: linux
-                    - os: macos-latest
-                      goos: darwin
-                      bin: 'gophish'
-                      releaseos: osx
-                # Don't build windows-32bit due to missing MinGW dependencies
-                # Don't build osx-32bit due to eventual drop in Go support
-                exclude:
-                    - os: windows-latest
-                      arch: '386'
-                    - os: macos-latest
-                      arch: '386'
-        steps:
-            - name: Set up Go
-              uses: actions/setup-go@v5
-              with:
-                go-version: '1.22'
-            - if: matrix.os == 'ubuntu-latest'
-              run: sudo apt-get update && sudo apt-get install -y gcc-multilib
-            - name: Determine Tag
-              shell: bash
-              run: |
-                TAG="${{ github.event.release.tag_name }}"
-                if [ -z "$TAG" ]; then
-                  TAG="${{ github.ref_name }}"
-                fi
-                if [ -z "$TAG" ]; then
-                  TAG="v0.12.1-i18n"
-                fi
-                echo "TAG_NAME=$TAG" >> $GITHUB_ENV
-            - if: matrix.arch == '386'
-              shell: bash
-              run: echo "RELEASE=gophish-${{ env.TAG_NAME }}-${{ matrix.releaseos }}-32bit" >> $GITHUB_ENV
-            - if: matrix.arch == 'amd64'
-              shell: bash
-              run: echo "RELEASE=gophish-${{ env.TAG_NAME }}-${{ matrix.releaseos }}-64bit" >> $GITHUB_ENV
-            - uses: actions/checkout@v4
-            - name: Build ${{ matrix.goos }}/${{ matrix.arch }}
-              run: go build -o ${{ matrix.bin }}
-              env:
-                GOOS: ${{ matrix.goos }}
-                GOARCH: ${{ matrix.arch }}
-                CGO_ENABLED: 1
-            - name: Upload to artifacts
-              uses: actions/upload-artifact@v4
-              with:
-                name: ${{ env.RELEASE }}
-                path: ${{ matrix.bin }}
+  assets:
+    name: Build Frontend Dist Assets
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund && npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: |
+            static/js/dist
+            static/css/dist
 
-    package:
-        name: Package Assets
-        runs-on: ubuntu-latest
-        needs: build
-        steps:
-            - uses: actions/checkout@v4
-            - uses: actions/download-artifact@v4
-              with:
-                path: bin
-            - name: Package Releases
-              run: |
-                mkdir releases;
-                for RELEASE_DIR in bin/*
-                do
-                  echo "Creating release $RELEASE_DIR"
-                  for BINARY in $RELEASE_DIR/*
-                  do
-                    cp $BINARY .;
-                    zip -r releases/$(basename $RELEASE_DIR).zip \
-                      $(basename ${BINARY}) \
-                      static/js/dist \
-                      static/js/src/vendor/ckeditor \
-                      static/css/dist \
-                      static/images \
-                      static/font \
-                      static/db \
-                      db \
-                      templates \
-                      README.md \
-                      VERSION \
-                      LICENSE \
-                      config.json;
-                    rm $BINARY;
-                  done
-                done
-            - name: Upload to artifacts
-              uses: actions/upload-artifact@v4
-              with:
-                name: releases
-                path: releases/*.zip
-    
-    publish:
-        name: Publish Release
-        runs-on: ubuntu-latest
-        needs: package
-        steps:
-            - uses: actions/checkout@v4
-            - uses: actions/download-artifact@v4
-              with:
-                name: releases
-                path: releases/
-            - name: Determine Tag Name
-              id: get_tag
-              shell: bash
-              run: |
-                TAG="${{ github.event.release.tag_name }}"
-                if [ -z "$TAG" ]; then
-                  TAG="${{ github.ref_name }}"
-                fi
-                if [ -z "$TAG" ]; then
-                  TAG="v0.12.1-i18n"
-                fi
-                echo "tag=$TAG" >> $GITHUB_OUTPUT
-            - name: Generate SHA256 Checksums
-              shell: bash
-              run: |
-                cd releases
-                sha256sum *.zip > SHA256SUMS.txt
-                cat SHA256SUMS.txt
-            - name: Create or Update GitHub Release
-              uses: softprops/action-gh-release@v2
-              with:
-                tag_name: ${{ steps.get_tag.outputs.tag }}
-                name: "Gophish ${{ steps.get_tag.outputs.tag }} (Bilingual i18n 中英双语版)"
-                generate_release_notes: false
-                body: |
-                  ### Gophish 中英双语汉化发布版 (${{ steps.get_tag.outputs.tag }})
+  build:
+    name: Build ${{ matrix.releaseos }}/${{ matrix.arch }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            arch: amd64
+            bin: gophish
+            releaseos: linux-64bit
+          - goos: linux
+            arch: arm64
+            bin: gophish
+            releaseos: linux-arm64
+          - goos: windows
+            arch: amd64
+            bin: gophish.exe
+            releaseos: windows-64bit
+          - goos: darwin
+            arch: amd64
+            bin: gophish
+            releaseos: macos-intel
+          - goos: darwin
+            arch: arm64
+            bin: gophish
+            releaseos: macos-apple-silicon
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+      - name: Determine Tag
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$TAG" ]; then
+            TAG="${{ github.ref_name }}"
+          fi
+          if [ -z "$TAG" ]; then
+            TAG="v0.13.0-enterprise"
+          fi
+          echo "TAG_NAME=$TAG" >> "$GITHUB_ENV"
+          echo "RELEASE=gophish-${TAG}-${{ matrix.releaseos }}" >> "$GITHUB_ENV"
+      - name: Build Pure-Go Static Binary
+        env:
+          CGO_ENABLED: '0'
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.arch }}
+        run: go build -trimpath -ldflags="-s -w" -o "${{ matrix.bin }}" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.RELEASE }}
+          path: ${{ matrix.bin }}
 
-                  本版本基于 Gophish v0.12.1，集成了完整的前端中英文无缝切换支持：
-                  - 🌐 支持全平台：Linux (64bit / 32bit)、Windows (64bit)、macOS (64bit)
-                  - 🈳 默认中文界面，支持右上角一键切换英文并记忆偏好
-                  - 🚀 解压即用，已内置最新汉化资源及预编译执行文件
+  package:
+    name: Package Release Archives
+    runs-on: ubuntu-latest
+    needs: [assets, build]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: gophish-*
+          path: bin
+      - name: Package Archives
+        run: |
+          mkdir -p releases
+          for RELEASE_DIR in bin/*; do
+            RELEASE_NAME=$(basename "$RELEASE_DIR")
+            echo "Packaging $RELEASE_NAME"
+            for BINARY in "$RELEASE_DIR"/*; do
+              BIN_NAME=$(basename "$BINARY")
+              cp "$BINARY" "./$BIN_NAME"
+              chmod +x "./$BIN_NAME" || true
+              zip -r "releases/${RELEASE_NAME}.zip" \
+                "$BIN_NAME" \
+                static/js/dist \
+                static/js/src/vendor/ckeditor \
+                static/css/dist \
+                static/images \
+                static/font \
+                static/db \
+                db \
+                templates \
+                deploy \
+                README.md \
+                VERSION \
+                LICENSE \
+                config.json \
+                config.example.json
+              rm -f "./$BIN_NAME"
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: releases
+          path: releases/*.zip
 
-                  #### 文件校验 (SHA256) 见附件 SHA256SUMS.txt
-                files: |
-                  releases/*.zip
-                  releases/SHA256SUMS.txt
-              env:
-                GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  publish:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs: package
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: releases
+          path: releases/
+      - name: Determine Tag Name
+        id: get_tag
+        run: |
+          TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$TAG" ]; then
+            TAG="${{ github.ref_name }}"
+          fi
+          if [ -z "$TAG" ]; then
+            TAG="v0.13.0-enterprise"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Generate SHA256 Checksums
+        run: |
+          cd releases
+          sha256sum *.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Create or Update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.get_tag.outputs.tag }}
+          name: "Gophish Enterprise ${{ steps.get_tag.outputs.tag }}"
+          generate_release_notes: false
+          body: |
+            ### Gophish Enterprise 商用重构版 (${{ steps.get_tag.outputs.tag }})
+
+            - **纯 Go 零 CGO 编译**：内置 Pure-Go SQLite 驱动与 Goose 兼容迁移引擎，无需 GCC / glibc，原生支持 Linux (amd64 / arm64)、Windows (amd64)、macOS (Intel / Apple Silicon)
+            - **企业级安全与可靠性**：SQLite WAL 模式、批量聚合 SQL 查询（消除仪表盘 N+1 瓶颈）、SIGTERM 优雅停机、请求体限流与 OWASP 安全响应头、Webhook 指数退避重试
+            - **商用交付能力**：一键生成可打印 PDF/HTML/JSON 企业安全意识评估报告、全链路合规审计日志与 CSV 导出、SMTP 连通性与 MX/SPF/DMARC 自动诊断、内置离线 OpenAPI 3.0 接口文档、云原生 `/healthz` 与 `/readyz` 探针
+            - **全新现代企业 UI**：支持浅色商务 / 深色专业 / 跟随系统三态切换，中英双语无缝切换，零外部 Google Fonts 阻塞
+
+            #### 校验和见附件 `SHA256SUMS.txt`
+          files: |
+            releases/*.zip
+            releases/SHA256SUMS.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

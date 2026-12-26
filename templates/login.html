@@ -1,63 +1,80 @@
 {{ define "base" }}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Gophish - Open-Source Phishing Toolkit">
-    <meta name="author" content="Jordan Wright (http://github.com/jordan-wright)">
+    <meta name="description" content="Gophish Enterprise - Security Awareness Platform">
     <link rel="shortcut icon" href="/images/favicon.ico">
 
-    <title>Gophish - {{ .Title }}</title>
+    <title>{{ .Title }} - Gophish Enterprise</title>
 
+    <script>
+        (function () {
+            try {
+                var pref = localStorage.getItem('gophish_theme') || 'system';
+                var dark = pref === 'dark' || (pref === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme-pref', pref);
+            } catch (e) {}
+        })();
+    </script>
     <link href="/css/dist/gophish.css" rel="stylesheet">
-    <link href='https://fonts.googleapis.com/css?family=Source+Sans+Pro:400,300,600,700' rel='stylesheet' type='text/css'>
 </head>
 
 <body>
-    <div class="navbar navbar-inverse navbar-fixed-top" role="navigation">
+    <nav class="navbar navbar-inverse navbar-fixed-top" role="navigation">
         <div class="container-fluid">
             <div class="navbar-header">
-                <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
-                    <span class="sr-only">Toggle navigation</span>
-                    <span class="icon-bar"></span>
-                    <span class="icon-bar"></span>
-                    <span class="icon-bar"></span>
-                </button>
-                <img class="navbar-logo" src="/images/logo_inv_small.png" />
-                <a class="navbar-brand" href="/">&nbsp;gophish</a>
+                <a class="navbar-brand" href="/">
+                    <img class="navbar-logo" src="/images/logo_purple.png" alt="Gophish logo" />
+                    <span>Gophish</span>
+                    <span class="gp-brand-badge" data-i18n="Enterprise">Enterprise</span>
+                </a>
             </div>
             <div class="navbar-collapse collapse">
                 <ul class="nav navbar-nav navbar-right">
-                    <li>
-                        <a href="javascript:void(0);" onclick="i18n.toggleLang();" id="lang-toggle-btn" class="btn btn-link" style="color: #cbd5e1; text-decoration: none; padding-top: 15px; padding-bottom: 15px;">
-                            <i class="fa fa-globe"></i> 中文 / En
+                    <li class="dropdown">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" aria-haspopup="true" aria-expanded="false">
+                            <i class="fa fa-sliders"></i> <span data-i18n="Appearance">Appearance</span> <span class="caret"></span>
                         </a>
+                        <ul class="dropdown-menu">
+                            <li><a href="#" class="gp-theme-option" data-theme-val="system" data-i18n="System Theme">System</a></li>
+                            <li><a href="#" class="gp-theme-option" data-theme-val="light" data-i18n="Light Theme">Light</a></li>
+                            <li><a href="#" class="gp-theme-option" data-theme-val="dark" data-i18n="Dark Theme">Dark</a></li>
+                        </ul>
                     </li>
                     <li>
-                        <a id="login-button" href="/login">
-                            <button type="button" class="btn btn-primary" data-i18n="Login">Login</button>
+                        <a href="javascript:void(0);" onclick="i18n.toggleLang();" id="lang-toggle-btn" class="btn btn-link">
+                            <i class="fa fa-globe"></i> 中文 / En
                         </a>
                     </li>
                 </ul>
             </div>
         </div>
-    </div>
-    <div class="container">
+    </nav>
+    <main class="gp-auth-shell">
         <form class="form-signin" action="" method="POST">
-            <img id="logo" src="/images/logo_purple.png" />
+            <img id="logo" src="/images/logo_purple.png" alt="Gophish Enterprise" />
             <h2 class="form-signin-heading" data-i18n="Please sign in">Please sign in</h2>
+            <p class="gp-auth-subtitle" data-i18n="Security Awareness & Phishing Simulation Console">Security Awareness &amp; Phishing Simulation Console</p>
             {{template "flashes" .Flashes}}
-            <input type="text" name="username" class="form-control top-input" placeholder="Username" data-i18n-placeholder="Username" required autofocus>
-            <input type="password" name="password" class="form-control bottom-input" placeholder="Password" data-i18n-placeholder="Password" autocomplete="off" required>
+            <div class="form-group">
+                <label for="login_username" data-i18n="Username">Username</label>
+                <input type="text" id="login_username" name="username" class="form-control" placeholder="Username" data-i18n-placeholder="Username" required autofocus>
+            </div>
+            <div class="form-group">
+                <label for="login_password" data-i18n="Password">Password</label>
+                <input type="password" id="login_password" name="password" class="form-control" placeholder="Password" data-i18n-placeholder="Password" autocomplete="off" required>
+            </div>
             <input type="hidden" name="csrf_token" value="{{.Token}}" />
             <button class="btn btn-lg btn-primary btn-block" type="submit" data-i18n="Sign in">Sign in</button>
         </form>
-    </div>
-    <!-- Placed at the end of the document so the pages load faster -->
+    </main>
     <script src="/js/dist/vendor.min.js"></script>
+    <script src="/js/dist/app/theme.min.js"></script>
     <script src="/js/dist/app/i18n.min.js"></script>
 </body>
 

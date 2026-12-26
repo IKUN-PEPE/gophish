@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net/textproto"
+	"sync"
+	"time"
 
 	"github.com/gophish/gomail"
 	log "github.com/gophish/gophish/logger"
@@ -13,6 +15,13 @@ import (
 
 // MaxReconnectAttempts is the maximum number of times we should reconnect to a server
 var MaxReconnectAttempts = 10
+
+// ReconnectBackoff is the initial wait between SMTP reconnection attempts.
+var ReconnectBackoff = 25 * time.Millisecond
+
+// MaxConcurrentWorkers bounds concurrent SMTP sending goroutines to prevent
+// resource exhaustion under high campaign volume.
+var MaxConcurrentWorkers = 16
 
 // ErrMaxConnectAttempts is thrown when the maximum number of reconnect attempts
 // is reached.
@@ -63,13 +72,20 @@ type Mail interface {
 // to be sent to the same server.
 type MailWorker struct {
 	queue chan []Mail
+	sem   chan struct{}
+	wg    sync.WaitGroup
 }
 
 // NewMailWorker returns an instance of MailWorker with the mail queue
 // initialized.
 func NewMailWorker() *MailWorker {
+	concurrency := MaxConcurrentWorkers
+	if concurrency <= 0 {
+		concurrency = 16
+	}
 	return &MailWorker{
 		queue: make(chan []Mail),
+		sem:   make(chan struct{}, concurrency),
 	}
 }
 
@@ -79,9 +95,22 @@ func (mw *MailWorker) Start(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
+			mw.wg.Wait()
 			return
 		case ms := <-mw.queue:
+			if len(ms) == 0 {
+				continue
+			}
+			select {
+			case mw.sem <- struct{}{}:
+			case <-ctx.Done():
+				mw.wg.Wait()
+				return
+			}
+			mw.wg.Add(1)
 			go func(ctx context.Context, ms []Mail) {
+				defer mw.wg.Done()
+				defer func() { <-mw.sem }()
 				dialer, err := ms[0].GetDialer()
 				if err != nil {
 					errorMail(err, ms)
@@ -95,6 +124,9 @@ func (mw *MailWorker) Start(ctx context.Context) {
 
 // Queue sends the provided mail to the internal queue for processing.
 func (mw *MailWorker) Queue(ms []Mail) {
+	if len(ms) == 0 {
+		return
+	}
 	mw.queue <- ms
 }
 
@@ -106,6 +138,14 @@ func errorMail(err error, ms []Mail) {
 	}
 }
 
+func firstHeader(msg *gomail.Message, key string) string {
+	vals := msg.GetHeader(key)
+	if len(vals) == 0 {
+		return ""
+	}
+	return vals[0]
+}
+
 // dialHost attempts to make a connection to the host specified by the Dialer.
 // It returns MaxReconnectAttempts if the number of connection attempts has been
 // exceeded.
@@ -113,23 +153,36 @@ func dialHost(ctx context.Context, dialer Dialer) (Sender, error) {
 	sendAttempt := 0
 	var sender Sender
 	var err error
+	backoff := ReconnectBackoff
 	for {
 		select {
 		case <-ctx.Done():
-			return nil, nil
+			return nil, ctx.Err()
 		default:
-			break
 		}
 		sender, err = dialer.Dial()
 		if err == nil {
 			break
 		}
 		sendAttempt++
-		if sendAttempt == MaxReconnectAttempts {
+		if sendAttempt >= MaxReconnectAttempts {
 			err = &ErrMaxConnectAttempts{
 				underlyingError: err,
 			}
 			break
+		}
+		if backoff > 0 {
+			timer := time.NewTimer(backoff)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return nil, ctx.Err()
+			case <-timer.C:
+			}
+			backoff *= 2
+			if backoff > 500*time.Millisecond {
+				backoff = 500 * time.Millisecond
+			}
 		}
 	}
 	return sender, err
@@ -141,18 +194,27 @@ func dialHost(ctx context.Context, dialer Dialer) (Sender, error) {
 func sendMail(ctx context.Context, dialer Dialer, ms []Mail) {
 	sender, err := dialHost(ctx, dialer)
 	if err != nil {
+		if ctx.Err() != nil {
+			return
+		}
 		log.Warn(err)
 		errorMail(err, ms)
 		return
 	}
-	defer sender.Close()
+	if sender == nil {
+		return
+	}
+	defer func() {
+		if sender != nil {
+			sender.Close()
+		}
+	}()
 	message := gomail.NewMessage()
 	for i, m := range ms {
 		select {
 		case <-ctx.Done():
 			return
 		default:
-			break
 		}
 		message.Reset()
 		err = m.Generate(message)
@@ -178,7 +240,7 @@ func sendMail(ctx context.Context, dialer Dialer, ms []Mail) {
 				case te.Code >= 400 && te.Code <= 499:
 					log.WithFields(logrus.Fields{
 						"code":  te.Code,
-						"email": message.GetHeader("To")[0],
+						"email": firstHeader(message, "To"),
 					}).Warn(err)
 					m.Backoff(err)
 					sender.Reset()
@@ -189,7 +251,7 @@ func sendMail(ctx context.Context, dialer Dialer, ms []Mail) {
 				case te.Code >= 500 && te.Code <= 599:
 					log.WithFields(logrus.Fields{
 						"code":  te.Code,
-						"email": message.GetHeader("To")[0],
+						"email": firstHeader(message, "To"),
 					}).Warn(err)
 					m.Error(err)
 					sender.Reset()
@@ -199,7 +261,7 @@ func sendMail(ctx context.Context, dialer Dialer, ms []Mail) {
 				default:
 					log.WithFields(logrus.Fields{
 						"code":  "unknown",
-						"email": message.GetHeader("To")[0],
+						"email": firstHeader(message, "To"),
 					}).Warn(err)
 					m.Error(err)
 					sender.Reset()
@@ -210,12 +272,18 @@ func sendMail(ctx context.Context, dialer Dialer, ms []Mail) {
 				// connection. We'll try to reconnect and, if that fails, we'll
 				// error out the remaining emails.
 				log.WithFields(logrus.Fields{
-					"email": message.GetHeader("To")[0],
+					"email": firstHeader(message, "To"),
 				}).Warn(err)
 				origErr := err
+				oldSender := sender
 				sender, err = dialHost(ctx, dialer)
+				if oldSender != nil && oldSender != sender {
+					oldSender.Close()
+				}
 				if err != nil {
-					errorMail(err, ms[i:])
+					if ctx.Err() == nil {
+						errorMail(err, ms[i:])
+					}
 					break
 				}
 				m.Backoff(origErr)
@@ -224,8 +292,8 @@ func sendMail(ctx context.Context, dialer Dialer, ms []Mail) {
 		}
 		log.WithFields(logrus.Fields{
 			"smtp_from":     smtp_from,
-			"envelope_from": message.GetHeader("From")[0],
-			"email":         message.GetHeader("To")[0],
+			"envelope_from": firstHeader(message, "From"),
+			"email":         firstHeader(message, "To"),
 		}).Info("Email sent")
 		m.Success()
 	}

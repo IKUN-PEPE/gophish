@@ -2,73 +2,74 @@ function errorFlash(message) {
     var msg = window.i18n ? window.i18n.t(message) : message;
     $("#flashes").empty()
     $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + msg + "</div>")
+        <i class=\"fa fa-exclamation-circle\"></i> " + escapeHtml(msg) + "</div>")
 }
 
 function successFlash(message) {
     var msg = window.i18n ? window.i18n.t(message) : message;
     $("#flashes").empty()
     $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-success\">\
-        <i class=\"fa fa-check-circle\"></i> " + msg + "</div>")
+        <i class=\"fa fa-check-circle\"></i> " + escapeHtml(msg) + "</div>")
 }
 
 // Fade message after n seconds
 function errorFlashFade(message, fade) {
-    var msg = window.i18n ? window.i18n.t(message) : message;
-    $("#flashes").empty()
-    $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + msg + "</div>")
-    setTimeout(function(){ 
-        $("#flashes").empty() 
+    errorFlash(message)
+    setTimeout(function () {
+        $("#flashes").empty()
     }, fade * 1000);
 }
-// Fade message after n seconds
-function successFlashFade(message, fade) {  
-    var msg = window.i18n ? window.i18n.t(message) : message;
-    $("#flashes").empty()
-    $("#flashes").append("<div style=\"text-align:center\" class=\"alert alert-success\">\
-        <i class=\"fa fa-check-circle\"></i> " + msg + "</div>")
-    setTimeout(function(){ 
-        $("#flashes").empty() 
-    }, fade * 1000);
 
+// Fade message after n seconds
+function successFlashFade(message, fade) {
+    successFlash(message)
+    setTimeout(function () {
+        $("#flashes").empty()
+    }, fade * 1000);
 }
 
 function modalError(message) {
     var msg = window.i18n ? window.i18n.t(message) : message;
     $("#modal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-        <i class=\"fa fa-exclamation-circle\"></i> " + msg + "</div>")
+        <i class=\"fa fa-exclamation-circle\"></i> " + escapeHtml(msg) + "</div>")
 }
 
-function query(endpoint, method, data, async) {
-    return $.ajax({
+function query(endpoint, method, data) {
+    var opts = {
         url: "/api" + endpoint,
-        async: async,
+        async: true,
         method: method,
-        data: JSON.stringify(data),
         dataType: "json",
         contentType: "application/json",
         beforeSend: function (xhr) {
-            xhr.setRequestHeader('Authorization', 'Bearer ' + user.api_key);
+            if (typeof user !== "undefined" && user && user.api_key) {
+                xhr.setRequestHeader('Authorization', 'Bearer ' + user.api_key);
+            }
         }
-    })
+    }
+    if (method !== "GET" && method !== "HEAD" && data !== undefined) {
+        opts.data = JSON.stringify(data)
+    }
+    return $.ajax(opts)
 }
 
 function escapeHtml(text) {
-    return $("<div/>").text(text).html()
+    if (text === null || text === undefined) {
+        return ""
+    }
+    return $("<div/>").text(String(text)).html()
 }
 window.escapeHtml = escapeHtml
 
 function unescapeHtml(html) {
-    return $("<div/>").html(html).text()
+    if (html === null || html === undefined) {
+        return ""
+    }
+    return $("<div/>").html(String(html)).text()
 }
 
-/**
- * 
- * @param {string} string - The input string to capitalize
- * 
- */
 var capitalize = function (string) {
+    if (!string) return ""
     return string.charAt(0).toUpperCase() + string.slice(1);
 }
 
@@ -76,242 +77,213 @@ var capitalize = function (string) {
 Define our API Endpoints
 */
 var api = {
-    // campaigns contains the endpoints for /campaigns
     campaigns: {
-        // get() - Queries the API for GET /campaigns
         get: function () {
-            return query("/campaigns/", "GET", {}, false)
+            return query("/campaigns/", "GET")
         },
-        // post() - Posts a campaign to POST /campaigns
         post: function (data) {
-            return query("/campaigns/", "POST", data, false)
+            return query("/campaigns/", "POST", data)
         },
-        // summary() - Queries the API for GET /campaigns/summary
         summary: function () {
-            return query("/campaigns/summary", "GET", {}, false)
+            return query("/campaigns/summary", "GET")
         }
     },
-    // campaignId contains the endpoints for /campaigns/:id
     campaignId: {
-        // get() - Queries the API for GET /campaigns/:id
         get: function (id) {
-            return query("/campaigns/" + id, "GET", {}, true)
+            return query("/campaigns/" + id, "GET")
         },
-        // delete() - Deletes a campaign at DELETE /campaigns/:id
         delete: function (id) {
-            return query("/campaigns/" + id, "DELETE", {}, false)
+            return query("/campaigns/" + id, "DELETE")
         },
-        // results() - Queries the API for GET /campaigns/:id/results
         results: function (id) {
-            return query("/campaigns/" + id + "/results", "GET", {}, true)
+            return query("/campaigns/" + id + "/results", "GET")
         },
-        // complete() - Completes a campaign at POST /campaigns/:id/complete
         complete: function (id) {
-            return query("/campaigns/" + id + "/complete", "GET", {}, true)
+            return query("/campaigns/" + id + "/complete", "GET")
         },
-        // summary() - Queries the API for GET /campaigns/summary
         summary: function (id) {
-            return query("/campaigns/" + id + "/summary", "GET", {}, true)
+            return query("/campaigns/" + id + "/summary", "GET")
         }
     },
-    // groups contains the endpoints for /groups
     groups: {
-        // get() - Queries the API for GET /groups
         get: function () {
-            return query("/groups/", "GET", {}, false)
+            return query("/groups/", "GET")
         },
-        // post() - Posts a group to POST /groups
         post: function (group) {
-            return query("/groups/", "POST", group, false)
+            return query("/groups/", "POST", group)
         },
-        // summary() - Queries the API for GET /groups/summary
         summary: function () {
-            return query("/groups/summary", "GET", {}, true)
+            return query("/groups/summary", "GET")
         }
     },
-    // groupId contains the endpoints for /groups/:id
     groupId: {
-        // get() - Queries the API for GET /groups/:id
         get: function (id) {
-            return query("/groups/" + id, "GET", {}, false)
+            return query("/groups/" + id, "GET")
         },
-        // put() - Puts a group to PUT /groups/:id
         put: function (group) {
-            return query("/groups/" + group.id, "PUT", group, false)
+            return query("/groups/" + group.id, "PUT", group)
         },
-        // delete() - Deletes a group at DELETE /groups/:id
         delete: function (id) {
-            return query("/groups/" + id, "DELETE", {}, false)
+            return query("/groups/" + id, "DELETE")
         }
     },
-    // templates contains the endpoints for /templates
     templates: {
-        // get() - Queries the API for GET /templates
         get: function () {
-            return query("/templates/", "GET", {}, false)
+            return query("/templates/", "GET")
         },
-        // post() - Posts a template to POST /templates
         post: function (template) {
-            return query("/templates/", "POST", template, false)
+            return query("/templates/", "POST", template)
         }
     },
-    // templateId contains the endpoints for /templates/:id
     templateId: {
-        // get() - Queries the API for GET /templates/:id
         get: function (id) {
-            return query("/templates/" + id, "GET", {}, false)
+            return query("/templates/" + id, "GET")
         },
-        // put() - Puts a template to PUT /templates/:id
         put: function (template) {
-            return query("/templates/" + template.id, "PUT", template, false)
+            return query("/templates/" + template.id, "PUT", template)
         },
-        // delete() - Deletes a template at DELETE /templates/:id
         delete: function (id) {
-            return query("/templates/" + id, "DELETE", {}, false)
+            return query("/templates/" + id, "DELETE")
         }
     },
-    // pages contains the endpoints for /pages
     pages: {
-        // get() - Queries the API for GET /pages
         get: function () {
-            return query("/pages/", "GET", {}, false)
+            return query("/pages/", "GET")
         },
-        // post() - Posts a page to POST /pages
         post: function (page) {
-            return query("/pages/", "POST", page, false)
+            return query("/pages/", "POST", page)
         }
     },
-    // pageId contains the endpoints for /pages/:id
     pageId: {
-        // get() - Queries the API for GET /pages/:id
         get: function (id) {
-            return query("/pages/" + id, "GET", {}, false)
+            return query("/pages/" + id, "GET")
         },
-        // put() - Puts a page to PUT /pages/:id
         put: function (page) {
-            return query("/pages/" + page.id, "PUT", page, false)
+            return query("/pages/" + page.id, "PUT", page)
         },
-        // delete() - Deletes a page at DELETE /pages/:id
         delete: function (id) {
-            return query("/pages/" + id, "DELETE", {}, false)
+            return query("/pages/" + id, "DELETE")
         }
     },
-    // SMTP contains the endpoints for /smtp
     SMTP: {
-        // get() - Queries the API for GET /smtp
         get: function () {
-            return query("/smtp/", "GET", {}, false)
+            return query("/smtp/", "GET")
         },
-        // post() - Posts a SMTP to POST /smtp
         post: function (smtp) {
-            return query("/smtp/", "POST", smtp, false)
+            return query("/smtp/", "POST", smtp)
+        },
+        test_connection: function (smtp) {
+            return query("/smtp/test_connection", "POST", smtp)
         }
     },
-    // SMTPId contains the endpoints for /smtp/:id
     SMTPId: {
-        // get() - Queries the API for GET /smtp/:id
         get: function (id) {
-            return query("/smtp/" + id, "GET", {}, false)
+            return query("/smtp/" + id, "GET")
         },
-        // put() - Puts a SMTP to PUT /smtp/:id
         put: function (smtp) {
-            return query("/smtp/" + smtp.id, "PUT", smtp, false)
+            return query("/smtp/" + smtp.id, "PUT", smtp)
         },
-        // delete() - Deletes a SMTP at DELETE /smtp/:id
         delete: function (id) {
-            return query("/smtp/" + id, "DELETE", {}, false)
+            return query("/smtp/" + id, "DELETE")
         }
     },
-    // IMAP containts the endpoints for /imap/
     IMAP: {
-        get: function() {
-            return query("/imap/", "GET", {}, !1)
-        },
-        post: function(e) {
-            return query("/imap/", "POST", e, !1)
-        },
-        validate: function(e) {
-            return query("/imap/validate", "POST", e, true)
-        }
-    },
-    // users contains the endpoints for /users
-    users: {
-        // get() - Queries the API for GET /users
         get: function () {
-            return query("/users/", "GET", {}, true)
+            return query("/imap/", "GET")
         },
-        // post() - Posts a user to POST /users
-        post: function (user) {
-            return query("/users/", "POST", user, true)
+        post: function (e) {
+            return query("/imap/", "POST", e)
+        },
+        validate: function (e) {
+            return query("/imap/validate", "POST", e)
         }
     },
-    // userId contains the endpoints for /users/:id
+    users: {
+        get: function () {
+            return query("/users/", "GET")
+        },
+        post: function (user) {
+            return query("/users/", "POST", user)
+        }
+    },
     userId: {
-        // get() - Queries the API for GET /users/:id
         get: function (id) {
-            return query("/users/" + id, "GET", {}, true)
+            return query("/users/" + id, "GET")
         },
-        // put() - Puts a user to PUT /users/:id
         put: function (user) {
-            return query("/users/" + user.id, "PUT", user, true)
+            return query("/users/" + user.id, "PUT", user)
         },
-        // delete() - Deletes a user at DELETE /users/:id
         delete: function (id) {
-            return query("/users/" + id, "DELETE", {}, true)
+            return query("/users/" + id, "DELETE")
         }
     },
     webhooks: {
-        get: function() {
-            return query("/webhooks/", "GET", {}, false)
+        get: function () {
+            return query("/webhooks/", "GET")
         },
-        post: function(webhook) {
-            return query("/webhooks/", "POST", webhook, false)
-        },
+        post: function (webhook) {
+            return query("/webhooks/", "POST", webhook)
+        }
     },
     webhookId: {
-        get: function(id) {
-            return query("/webhooks/" + id, "GET", {}, false)
+        get: function (id) {
+            return query("/webhooks/" + id, "GET")
         },
-        put: function(webhook) {
-            return query("/webhooks/" + webhook.id, "PUT", webhook, true)
+        put: function (webhook) {
+            return query("/webhooks/" + webhook.id, "PUT", webhook)
         },
-        delete: function(id) {
-            return query("/webhooks/" + id, "DELETE", {}, false)
+        delete: function (id) {
+            return query("/webhooks/" + id, "DELETE")
         },
-        ping: function(id) {
-            return query("/webhooks/" + id + "/validate", "POST", {}, true)
-        },
+        ping: function (id) {
+            return query("/webhooks/" + id + "/validate", "POST", {})
+        }
     },
-    // import handles all of the "import" functions in the api
+    audit: {
+        get: function (qs) {
+            return query("/audit/" + (qs ? "?" + qs : ""), "GET")
+        }
+    },
+    system: {
+        status: function () {
+            return query("/system/status", "GET")
+        }
+    },
+    openapi: {
+        get: function () {
+            return query("/openapi.json", "GET")
+        }
+    },
     import_email: function (req) {
-        return query("/import/email", "POST", req, false)
+        return query("/import/email", "POST", req)
     },
-    // clone_site handles importing a site by url
     clone_site: function (req) {
-        return query("/import/site", "POST", req, false)
+        return query("/import/site", "POST", req)
     },
-    // send_test_email sends an email to the specified email address
     send_test_email: function (req) {
-        return query("/util/send_test_email", "POST", req, true)
+        return query("/util/send_test_email", "POST", req)
     },
     reset: function () {
-        return query("/reset", "POST", {}, true)
+        return query("/reset", "POST", {})
     }
 }
 window.api = api
 
-// Register our moment.js datatables listeners
+// Register moment.js DataTables listeners & active sidebar highlighting
 $(document).ready(function () {
-    // Setup nav highlighting
     var path = location.pathname;
     $('.nav-sidebar li').each(function () {
         var $this = $(this);
-        // if the current path is like this link, make it active
-        if ($this.find("a").attr('href') === path) {
+        var href = $this.find("a").attr('href');
+        if (!href || href.indexOf('http') === 0) {
+            return;
+        }
+        if (href === path || (href !== '/' && path.indexOf(href + '/') === 0)) {
             $this.addClass('active');
         }
     })
-    $.fn.dataTable.moment('MMMM Do YYYY, h:mm:ss a');
-    // Setup tooltips
+    if ($.fn.dataTable && $.fn.dataTable.moment) {
+        $.fn.dataTable.moment('MMMM Do YYYY, h:mm:ss a');
+    }
     $('[data-toggle="tooltip"]').tooltip()
 });

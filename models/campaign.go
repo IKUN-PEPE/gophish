@@ -262,43 +262,82 @@ func (c *Campaign) generateSendDate(idx int, totalRecipients int) time.Time {
 	return c.LaunchDate.Add(time.Duration(offset) * time.Minute)
 }
 
-// getCampaignStats returns a CampaignStats object for the campaign with the given campaign ID.
-// It also backfills numbers as appropriate with a running total, so that the values are aggregated.
-func getCampaignStats(cid int64) (CampaignStats, error) {
+type campaignStatusRow struct {
+	CampaignId int64
+	Status     string
+	Cnt        int64
+	Reported   int64
+}
+
+func computeCampaignStats(rows []campaignStatusRow) CampaignStats {
 	s := CampaignStats{}
-	query := db.Table("results").Where("campaign_id = ?", cid)
-	err := query.Count(&s.Total).Error
-	if err != nil {
-		return s, err
+	var sentRaw, openedRaw, clickedRaw, submittedRaw, errRaw int64
+	for _, r := range rows {
+		s.Total += r.Cnt
+		s.EmailReported += r.Reported
+		switch r.Status {
+		case EventDataSubmit:
+			submittedRaw += r.Cnt
+		case EventClicked:
+			clickedRaw += r.Cnt
+		case EventOpened:
+			openedRaw += r.Cnt
+		case EventSent:
+			sentRaw += r.Cnt
+		case Error:
+			errRaw += r.Cnt
+		}
 	}
-	query.Where("status=?", EventDataSubmit).Count(&s.SubmittedData)
-	if err != nil {
-		return s, err
-	}
-	query.Where("status=?", EventClicked).Count(&s.ClickedLink)
-	if err != nil {
-		return s, err
-	}
-	query.Where("reported=?", true).Count(&s.EmailReported)
-	if err != nil {
-		return s, err
-	}
+	s.SubmittedData = submittedRaw
 	// Every submitted data event implies they clicked the link
-	s.ClickedLink += s.SubmittedData
-	err = query.Where("status=?", EventOpened).Count(&s.OpenedEmail).Error
-	if err != nil {
-		return s, err
-	}
+	s.ClickedLink = clickedRaw + s.SubmittedData
 	// Every clicked link event implies they opened the email
-	s.OpenedEmail += s.ClickedLink
-	err = query.Where("status=?", EventSent).Count(&s.EmailsSent).Error
-	if err != nil {
-		return s, err
-	}
+	s.OpenedEmail = openedRaw + s.ClickedLink
 	// Every opened email event implies the email was sent
-	s.EmailsSent += s.OpenedEmail
-	err = query.Where("status=?", Error).Count(&s.Error).Error
-	return s, err
+	s.EmailsSent = sentRaw + s.OpenedEmail
+	s.Error = errRaw
+	return s
+}
+
+// getCampaignStats returns a CampaignStats object for the campaign with the given campaign ID
+// using a single aggregated SQL query instead of 6 separate COUNT queries.
+func getCampaignStats(cid int64) (CampaignStats, error) {
+	var rows []campaignStatusRow
+	err := db.Table("results").
+		Select("campaign_id, status, COUNT(*) AS cnt, SUM(CASE WHEN reported = 1 THEN 1 ELSE 0 END) AS reported").
+		Where("campaign_id = ?", cid).
+		Group("campaign_id, status").
+		Scan(&rows).Error
+	if err != nil {
+		return CampaignStats{}, err
+	}
+	return computeCampaignStats(rows), nil
+}
+
+// getCampaignStatsBatch loads stats for multiple campaigns in one single query,
+// eliminating the N+1 query bottleneck on dashboards with many campaigns.
+func getCampaignStatsBatch(cids []int64) (map[int64]CampaignStats, error) {
+	result := make(map[int64]CampaignStats, len(cids))
+	if len(cids) == 0 {
+		return result, nil
+	}
+	var rows []campaignStatusRow
+	err := db.Table("results").
+		Select("campaign_id, status, COUNT(*) AS cnt, SUM(CASE WHEN reported = 1 THEN 1 ELSE 0 END) AS reported").
+		Where("campaign_id IN (?)", cids).
+		Group("campaign_id, status").
+		Scan(&rows).Error
+	if err != nil {
+		return result, err
+	}
+	grouped := make(map[int64][]campaignStatusRow, len(cids))
+	for _, r := range rows {
+		grouped[r.CampaignId] = append(grouped[r.CampaignId], r)
+	}
+	for _, cid := range cids {
+		result[cid] = computeCampaignStats(grouped[cid])
+	}
+	return result, nil
 }
 
 // GetCampaigns returns the campaigns owned by the given user.
@@ -330,13 +369,19 @@ func GetCampaignSummaries(uid int64) (CampaignSummaries, error) {
 		log.Error(err)
 		return overview, err
 	}
-	for i := range cs {
-		s, err := getCampaignStats(cs[i].Id)
+	if len(cs) > 0 {
+		cids := make([]int64, len(cs))
+		for i := range cs {
+			cids[i] = cs[i].Id
+		}
+		statsMap, err := getCampaignStatsBatch(cids)
 		if err != nil {
 			log.Error(err)
 			return overview, err
 		}
-		cs[i].Stats = s
+		for i := range cs {
+			cs[i].Stats = statsMap[cs[i].Id]
+		}
 	}
 	overview.Total = int64(len(cs))
 	overview.Campaigns = cs
@@ -609,33 +654,36 @@ func PostCampaign(c *Campaign, uid int64) error {
 	return tx.Commit().Error
 }
 
-// DeleteCampaign deletes the specified campaign
+// DeleteCampaign deletes the specified campaign and all related rows atomically.
 func DeleteCampaign(id int64) error {
 	log.WithFields(logrus.Fields{
 		"campaign_id": id,
 	}).Info("Deleting campaign")
-	// Delete all the campaign results
-	err := db.Where("campaign_id=?", id).Delete(&Result{}).Error
-	if err != nil {
+	tx := db.Begin()
+	if tx.Error != nil {
+		return tx.Error
+	}
+	if err := tx.Where("campaign_id=?", id).Delete(&Result{}).Error; err != nil {
+		tx.Rollback()
 		log.Error(err)
 		return err
 	}
-	err = db.Where("campaign_id=?", id).Delete(&Event{}).Error
-	if err != nil {
+	if err := tx.Where("campaign_id=?", id).Delete(&Event{}).Error; err != nil {
+		tx.Rollback()
 		log.Error(err)
 		return err
 	}
-	err = db.Where("campaign_id=?", id).Delete(&MailLog{}).Error
-	if err != nil {
+	if err := tx.Where("campaign_id=?", id).Delete(&MailLog{}).Error; err != nil {
+		tx.Rollback()
 		log.Error(err)
 		return err
 	}
-	// Delete the campaign
-	err = db.Delete(&Campaign{Id: id}).Error
-	if err != nil {
+	if err := tx.Delete(&Campaign{Id: id}).Error; err != nil {
+		tx.Rollback()
 		log.Error(err)
+		return err
 	}
-	return err
+	return tx.Commit().Error
 }
 
 // CompleteCampaign effectively "ends" a campaign.

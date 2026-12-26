@@ -4,6 +4,8 @@ import (
 	"errors"
 	"io"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/sirupsen/logrus"
 )
@@ -19,15 +21,19 @@ var ErrInvalidLevel = errors.New("invalid log level")
 type Config struct {
 	Filename string `json:"filename"`
 	Level    string `json:"level"`
+	Format   string `json:"format,omitempty"`
 }
 
 func init() {
 	Logger = logrus.New()
-	Logger.Formatter = &logrus.TextFormatter{DisableColors: true}
+	Logger.Formatter = &logrus.TextFormatter{DisableColors: true, FullTimestamp: true}
 }
 
 // Setup configures the logger based on options in the config.json.
 func Setup(config *Config) error {
+	if config == nil {
+		config = &Config{}
+	}
 	var err error
 	// Set up logging level
 	level := logrus.InfoLevel
@@ -38,10 +44,22 @@ func Setup(config *Config) error {
 		}
 	}
 	Logger.SetLevel(level)
+	// Support structured JSON logging for commercial observability stacks (ELK/Loki/Datadog)
+	switch strings.ToLower(strings.TrimSpace(config.Format)) {
+	case "json":
+		Logger.SetFormatter(&logrus.JSONFormatter{
+			TimestampFormat: time.RFC3339Nano,
+		})
+	default:
+		Logger.SetFormatter(&logrus.TextFormatter{
+			DisableColors: true,
+			FullTimestamp: true,
+		})
+	}
 	// Set up logging to a file if specified in the config
 	logFile := config.Filename
 	if logFile != "" {
-		f, err := os.OpenFile(logFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0644)
+		f, err := os.OpenFile(logFile, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0640)
 		if err != nil {
 			return err
 		}

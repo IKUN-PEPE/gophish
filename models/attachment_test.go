@@ -1,10 +1,12 @@
 package models
 
 import (
+	"archive/zip"
 	"bufio"
+	"bytes"
 	"encoding/base64"
 	"fmt"
-	"io/ioutil"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -12,6 +14,21 @@ import (
 
 	"gopkg.in/check.v1"
 )
+
+func readZipEntries(c *check.C, raw []byte) map[string][]byte {
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	c.Assert(err, check.Equals, nil)
+	entries := make(map[string][]byte, len(zr.File))
+	for _, f := range zr.File {
+		rc, err := f.Open()
+		c.Assert(err, check.Equals, nil)
+		b, err := io.ReadAll(rc)
+		rc.Close()
+		c.Assert(err, check.Equals, nil)
+		entries[f.Name] = b
+	}
+	return entries
+}
 
 func (s *ModelsSuite) TestAttachment(c *check.C) {
 	ptx := PhishingTemplateContext{
@@ -29,7 +46,7 @@ func (s *ModelsSuite) TestAttachment(c *check.C) {
 		RId:         "1234567",
 	}
 
-	files, err := ioutil.ReadDir("testdata")
+	files, err := os.ReadDir("testdata")
 	if err != nil {
 		log.Fatalf("Failed to open attachment folder 'testdata': %v\n", err)
 	}
@@ -50,14 +67,21 @@ func (s *ModelsSuite) TestAttachment(c *check.C) {
 			c.Assert(a.vanillaFile, check.Equals, strings.Contains(fname, "without-vars"))
 			c.Assert(a.vanillaFile, check.Not(check.Equals), strings.Contains(fname, "with-vars"))
 
-			// Verfify template was applied as expected
-			tt, err := ioutil.ReadAll(t)
+			// Verify template was applied as expected
+			tt, err := io.ReadAll(t)
 			if err != nil {
 				log.Fatalf("Failed to parse templated file '%s': %v\n", fname, err)
 			}
-			templatedFile := base64.StdEncoding.EncodeToString(tt)
-			expectedOutput := readFile("testdata/" + strings.TrimSuffix(ff.Name(), filepath.Ext(ff.Name())) + ".templated" + filepath.Ext(ff.Name())) // e.g text-file-with-vars.templated.txt
-			c.Assert(templatedFile, check.Equals, expectedOutput)
+			expectedOutput := readFile("testdata/" + strings.TrimSuffix(ff.Name(), filepath.Ext(ff.Name())) + ".templated" + filepath.Ext(ff.Name()))
+			switch filepath.Ext(fname) {
+			case ".docx", ".docm", ".pptx", ".xlsx", ".xlsm":
+				expectedRaw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(expectedOutput))
+				c.Assert(err, check.Equals, nil)
+				c.Assert(readZipEntries(c, tt), check.DeepEquals, readZipEntries(c, expectedRaw))
+			default:
+				templatedFile := base64.StdEncoding.EncodeToString(tt)
+				c.Assert(templatedFile, check.Equals, expectedOutput)
+			}
 		}
 	}
 }
@@ -67,8 +91,9 @@ func readFile(fname string) string {
 	if err != nil {
 		log.Fatalf("Failed to open file '%s': %v\n", fname, err)
 	}
+	defer f.Close()
 	reader := bufio.NewReader(f)
-	content, err := ioutil.ReadAll(reader)
+	content, err := io.ReadAll(reader)
 	if err != nil {
 		log.Fatalf("Failed to read file '%s': %v\n", fname, err)
 	}

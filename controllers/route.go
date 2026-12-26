@@ -3,10 +3,12 @@ package controllers
 import (
 	"compress/gzip"
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"html/template"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,6 +29,8 @@ import (
 	"github.com/gorilla/sessions"
 	"github.com/jordan-wright/unindexed"
 )
+
+var adminStartTime = time.Now().UTC()
 
 // AdminServerOption is a functional option that is used to configure the
 // admin server
@@ -74,8 +78,12 @@ func WithWorker(w worker.Worker) AdminServerOption {
 func NewAdminServer(config config.AdminServer, options ...AdminServerOption) *AdminServer {
 	defaultWorker, _ := worker.New()
 	defaultServer := &http.Server{
-		ReadTimeout: 10 * time.Second,
-		Addr:        config.ListenURL,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    1 << 20,
+		Addr:              config.ListenURL,
 	}
 	defaultLimiter := ratelimit.NewPostLimiter()
 	as := &AdminServer{
@@ -104,24 +112,39 @@ func (as *AdminServer) Start() {
 			log.Fatal(err)
 		}
 		log.Infof("Starting admin server at https://%s", as.config.ListenURL)
-		log.Fatal(as.server.ListenAndServeTLS(as.config.CertPath, as.config.KeyPath))
+		if err := as.server.ListenAndServeTLS(as.config.CertPath, as.config.KeyPath); err != nil && err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+		return
 	}
 	// If TLS isn't configured, just listen on HTTP
 	log.Infof("Starting admin server at http://%s", as.config.ListenURL)
-	log.Fatal(as.server.ListenAndServe())
+	if err := as.server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		log.Fatal(err)
+	}
 }
 
-// Shutdown attempts to gracefully shutdown the server.
+// Shutdown attempts to gracefully shutdown the admin server, rate limiter, and background worker.
 func (as *AdminServer) Shutdown() error {
+	if as.limiter != nil {
+		as.limiter.Stop()
+	}
+	if sw, ok := as.worker.(interface{ Shutdown() }); ok {
+		sw.Shutdown()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second*10)
 	defer cancel()
 	return as.server.Shutdown(ctx)
 }
 
 // SetupAdminRoutes creates the routes for handling requests to the web interface.
-// This function returns an http.Handler to be used in http.ListenAndServe().
 func (as *AdminServer) registerRoutes() {
 	router := mux.NewRouter()
+
+	// Cloud-native operational health probes (unauthenticated, CSRF-exempt)
+	router.HandleFunc("/healthz", as.Healthz).Methods(http.MethodGet, http.MethodHead)
+	router.HandleFunc("/readyz", as.Readyz).Methods(http.MethodGet, http.MethodHead)
+
 	// Base Front-end routes
 	router.HandleFunc("/", mid.Use(as.Base, mid.RequireLogin))
 	router.HandleFunc("/login", mid.Use(as.Login, as.limiter.Limit))
@@ -134,22 +157,28 @@ func (as *AdminServer) registerRoutes() {
 	router.HandleFunc("/landing_pages", mid.Use(as.LandingPages, mid.RequireLogin))
 	router.HandleFunc("/sending_profiles", mid.Use(as.SendingProfiles, mid.RequireLogin))
 	router.HandleFunc("/settings", mid.Use(as.Settings, mid.RequireLogin))
+	router.HandleFunc("/api-docs", mid.Use(as.APIDocs, mid.RequireLogin))
 	router.HandleFunc("/users", mid.Use(as.UserManagement, mid.RequirePermission(models.PermissionModifySystem), mid.RequireLogin))
 	router.HandleFunc("/webhooks", mid.Use(as.Webhooks, mid.RequirePermission(models.PermissionModifySystem), mid.RequireLogin))
+	router.HandleFunc("/audit", mid.Use(as.AuditLogsPage, mid.RequirePermission(models.PermissionModifySystem), mid.RequireLogin))
 	router.HandleFunc("/impersonate", mid.Use(as.Impersonate, mid.RequirePermission(models.PermissionModifySystem), mid.RequireLogin))
+
 	// Create the API routes
-	api := api.NewServer(
+	apiServer := api.NewServer(
 		api.WithWorker(as.worker),
 		api.WithLimiter(as.limiter),
 	)
-	router.PathPrefix("/api/").Handler(api)
+	router.PathPrefix("/api/").Handler(apiServer)
 
 	// Setup static file serving
 	router.PathPrefix("/").Handler(http.FileServer(unindexed.Dir("./static/")))
 
-	// Setup CSRF Protection
-	csrfKey := []byte(as.config.CSRFKey)
-	if len(csrfKey) == 0 {
+	// Setup CSRF Protection (normalize user-provided key to 32 uniform bytes)
+	var csrfKey []byte
+	if as.config.CSRFKey != "" {
+		sum := sha256.Sum256([]byte(as.config.CSRFKey))
+		csrfKey = sum[:]
+	} else {
 		csrfKey = []byte(auth.GenerateSecureKey(auth.APIKeyLength))
 	}
 	csrfHandler := csrf.Protect(csrfKey,
@@ -157,7 +186,15 @@ func (as *AdminServer) registerRoutes() {
 		csrf.Secure(as.config.UseTLS),
 		csrf.TrustedOrigins(as.config.TrustedOrigins))
 	adminHandler := csrfHandler(router)
-	adminHandler = mid.Use(adminHandler.ServeHTTP, mid.CSRFExceptions, mid.GetContext, mid.ApplySecurityHeaders)
+	adminHandler = mid.Use(
+		adminHandler.ServeHTTP,
+		mid.CSRFExceptions,
+		mid.GetContext,
+		mid.MaxBodySize(as.config.MaxBodyBytes),
+		mid.ApplySecurityHeaders,
+		mid.RequestID,
+		mid.RecoverPanic,
+	)
 
 	// Setup GZIP compression
 	gzipWrapper, _ := gziphandler.NewGzipLevelHandler(gzip.BestCompression)
@@ -170,6 +207,30 @@ func (as *AdminServer) registerRoutes() {
 	// Setup logging
 	adminHandler = handlers.CombinedLoggingHandler(log.Writer(), adminHandler)
 	as.server.Handler = adminHandler
+}
+
+// Healthz is a fast liveness probe for Docker, Kubernetes, and load balancers.
+func (as *AdminServer) Healthz(w http.ResponseWriter, r *http.Request) {
+	api.JSONResponse(w, map[string]interface{}{
+		"status":         "ok",
+		"version":        config.Version,
+		"uptime_seconds": int64(time.Since(adminStartTime).Seconds()),
+	}, http.StatusOK)
+}
+
+// Readyz verifies database connectivity before traffic is routed to this instance.
+func (as *AdminServer) Readyz(w http.ResponseWriter, r *http.Request) {
+	if err := models.Ping(); err != nil {
+		api.JSONResponse(w, map[string]interface{}{
+			"status": "unavailable",
+			"error":  err.Error(),
+		}, http.StatusServiceUnavailable)
+		return
+	}
+	api.JSONResponse(w, map[string]interface{}{
+		"status":  "ready",
+		"version": config.Version,
+	}, http.StatusOK)
 }
 
 type templateParams struct {
@@ -196,53 +257,99 @@ func newTemplateParams(r *http.Request) templateParams {
 	}
 }
 
+func renderTemplate(w http.ResponseWriter, tmpl string, params interface{}) {
+	t, err := template.New("template").ParseFiles(
+		"templates/base.html",
+		"templates/nav.html",
+		"templates/"+tmpl+".html",
+		"templates/flashes.html",
+	)
+	if err != nil {
+		log.Errorf("error parsing template %s: %v", tmpl, err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	if err := t.ExecuteTemplate(w, "base", params); err != nil {
+		log.Errorf("error executing template %s: %v", tmpl, err)
+	}
+}
+
+func renderStandaloneTemplate(w http.ResponseWriter, tmpl string, params interface{}) {
+	t, err := template.New("template").ParseFiles(
+		"templates/"+tmpl+".html",
+		"templates/flashes.html",
+	)
+	if err != nil {
+		log.Errorf("error parsing standalone template %s: %v", tmpl, err)
+		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+		return
+	}
+	if err := t.ExecuteTemplate(w, "base", params); err != nil {
+		log.Errorf("error executing standalone template %s: %v", tmpl, err)
+	}
+}
+
 // Base handles the default path and template execution
 func (as *AdminServer) Base(w http.ResponseWriter, r *http.Request) {
 	params := newTemplateParams(r)
 	params.Title = "Dashboard"
-	getTemplate(w, "dashboard").ExecuteTemplate(w, "base", params)
+	renderTemplate(w, "dashboard", params)
 }
 
 // Campaigns handles the default path and template execution
 func (as *AdminServer) Campaigns(w http.ResponseWriter, r *http.Request) {
 	params := newTemplateParams(r)
 	params.Title = "Campaigns"
-	getTemplate(w, "campaigns").ExecuteTemplate(w, "base", params)
+	renderTemplate(w, "campaigns", params)
 }
 
 // CampaignID handles the default path and template execution
 func (as *AdminServer) CampaignID(w http.ResponseWriter, r *http.Request) {
 	params := newTemplateParams(r)
 	params.Title = "Campaign Results"
-	getTemplate(w, "campaign_results").ExecuteTemplate(w, "base", params)
+	renderTemplate(w, "campaign_results", params)
 }
 
 // Templates handles the default path and template execution
 func (as *AdminServer) Templates(w http.ResponseWriter, r *http.Request) {
 	params := newTemplateParams(r)
 	params.Title = "Email Templates"
-	getTemplate(w, "templates").ExecuteTemplate(w, "base", params)
+	renderTemplate(w, "templates", params)
 }
 
 // Groups handles the default path and template execution
 func (as *AdminServer) Groups(w http.ResponseWriter, r *http.Request) {
 	params := newTemplateParams(r)
 	params.Title = "Users & Groups"
-	getTemplate(w, "groups").ExecuteTemplate(w, "base", params)
+	renderTemplate(w, "groups", params)
 }
 
 // LandingPages handles the default path and template execution
 func (as *AdminServer) LandingPages(w http.ResponseWriter, r *http.Request) {
 	params := newTemplateParams(r)
 	params.Title = "Landing Pages"
-	getTemplate(w, "landing_pages").ExecuteTemplate(w, "base", params)
+	renderTemplate(w, "landing_pages", params)
 }
 
 // SendingProfiles handles the default path and template execution
 func (as *AdminServer) SendingProfiles(w http.ResponseWriter, r *http.Request) {
 	params := newTemplateParams(r)
 	params.Title = "Sending Profiles"
-	getTemplate(w, "sending_profiles").ExecuteTemplate(w, "base", params)
+	renderTemplate(w, "sending_profiles", params)
+}
+
+// AuditLogsPage renders the enterprise compliance audit log viewer (admin-only).
+func (as *AdminServer) AuditLogsPage(w http.ResponseWriter, r *http.Request) {
+	params := newTemplateParams(r)
+	params.Title = "Audit Logs"
+	renderTemplate(w, "audit", params)
+}
+
+// APIDocs renders the built-in self-hosted REST API reference page.
+func (as *AdminServer) APIDocs(w http.ResponseWriter, r *http.Request) {
+	params := newTemplateParams(r)
+	params.Title = "API Documentation"
+	renderTemplate(w, "api_docs", params)
 }
 
 // Settings handles the changing of settings
@@ -253,13 +360,12 @@ func (as *AdminServer) Settings(w http.ResponseWriter, r *http.Request) {
 		params.Title = "Settings"
 		session := ctx.Get(r, "session").(*sessions.Session)
 		session.Save(r, w)
-		getTemplate(w, "settings").ExecuteTemplate(w, "base", params)
+		renderTemplate(w, "settings", params)
 	case r.Method == "POST":
 		u := ctx.Get(r, "user").(models.User)
 		currentPw := r.FormValue("current_password")
 		newPassword := r.FormValue("new_password")
 		confirmPassword := r.FormValue("confirm_new_password")
-		// Check the current password
 		err := auth.ValidatePassword(currentPw, u.Hash)
 		msg := models.Response{Success: true, Message: "Settings Updated Successfully"}
 		if err != nil {
@@ -282,6 +388,7 @@ func (as *AdminServer) Settings(w http.ResponseWriter, r *http.Request) {
 			api.JSONResponse(w, msg, http.StatusInternalServerError)
 			return
 		}
+		models.RecordRequestAudit(r, u.Id, u.Username, "password_changed", "user", strconv.FormatInt(u.Id, 10), "Password updated via settings")
 		api.JSONResponse(w, msg, http.StatusOK)
 	}
 }
@@ -291,14 +398,14 @@ func (as *AdminServer) Settings(w http.ResponseWriter, r *http.Request) {
 func (as *AdminServer) UserManagement(w http.ResponseWriter, r *http.Request) {
 	params := newTemplateParams(r)
 	params.Title = "User Management"
-	getTemplate(w, "users").ExecuteTemplate(w, "base", params)
+	renderTemplate(w, "users", params)
 }
 
 func (as *AdminServer) nextOrIndex(w http.ResponseWriter, r *http.Request) {
 	next := "/"
-	url, err := url.Parse(r.FormValue("next"))
+	parsedURL, err := url.Parse(r.FormValue("next"))
 	if err == nil {
-		path := url.EscapedPath()
+		path := parsedURL.EscapedPath()
 		if path != "" {
 			next = "/" + strings.TrimLeft(path, "/")
 		}
@@ -317,27 +424,21 @@ func (as *AdminServer) handleInvalidLogin(w http.ResponseWriter, r *http.Request
 	}{Title: "Login", Token: csrf.Token(r)}
 	params.Flashes = session.Flashes()
 	session.Save(r, w)
-	templates := template.New("template")
-	_, err := templates.ParseFiles("templates/login.html", "templates/flashes.html")
-	if err != nil {
-		log.Error(err)
-	}
-	// w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusUnauthorized)
-	template.Must(templates, err).ExecuteTemplate(w, "base", params)
+	renderStandaloneTemplate(w, "login", params)
 }
 
 // Webhooks is an admin-only handler that handles webhooks
 func (as *AdminServer) Webhooks(w http.ResponseWriter, r *http.Request) {
 	params := newTemplateParams(r)
 	params.Title = "Webhooks"
-	getTemplate(w, "webhooks").ExecuteTemplate(w, "base", params)
+	renderTemplate(w, "webhooks", params)
 }
 
 // Impersonate allows an admin to login to a user account without needing the password
 func (as *AdminServer) Impersonate(w http.ResponseWriter, r *http.Request) {
-
 	if r.Method == "POST" {
+		actor := ctx.Get(r, "user").(models.User)
 		username := r.FormValue("username")
 		u, err := models.GetUserByUsername(username)
 		if err != nil {
@@ -345,6 +446,7 @@ func (as *AdminServer) Impersonate(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, err.Error(), http.StatusNotFound)
 			return
 		}
+		models.RecordRequestAudit(r, actor.Id, actor.Username, "user_impersonated", "user", strconv.FormatInt(u.Id, 10), "Impersonated "+u.Username)
 		session := ctx.Get(r, "session").(*sessions.Session)
 		session.Values["id"] = u.Id
 		session.Save(r, w)
@@ -366,38 +468,33 @@ func (as *AdminServer) Login(w http.ResponseWriter, r *http.Request) {
 	case r.Method == "GET":
 		params.Flashes = session.Flashes()
 		session.Save(r, w)
-		templates := template.New("template")
-		_, err := templates.ParseFiles("templates/login.html", "templates/flashes.html")
-		if err != nil {
-			log.Error(err)
-		}
-		template.Must(templates, err).ExecuteTemplate(w, "base", params)
+		renderStandaloneTemplate(w, "login", params)
 	case r.Method == "POST":
-		// Find the user with the provided username
 		username, password := r.FormValue("username"), r.FormValue("password")
 		u, err := models.GetUserByUsername(username)
 		if err != nil {
 			log.Error(err)
+			models.RecordRequestAudit(r, 0, username, "login_failed", "session", "", "Unknown username")
 			as.handleInvalidLogin(w, r, "Invalid Username/Password")
 			return
 		}
-		// Validate the user's password
 		err = auth.ValidatePassword(password, u.Hash)
 		if err != nil {
 			log.Error(err)
+			models.RecordRequestAudit(r, u.Id, u.Username, "login_failed", "session", "", "Invalid password")
 			as.handleInvalidLogin(w, r, "Invalid Username/Password")
 			return
 		}
 		if u.AccountLocked {
+			models.RecordRequestAudit(r, u.Id, u.Username, "login_failed", "session", "", "Account locked")
 			as.handleInvalidLogin(w, r, "Account Locked")
 			return
 		}
 		u.LastLogin = time.Now().UTC()
-		err = models.PutUser(&u)
-		if err != nil {
+		if err = models.PutUser(&u); err != nil {
 			log.Error(err)
 		}
-		// If we've logged in, save the session and redirect to the dashboard
+		models.RecordRequestAudit(r, u.Id, u.Username, "login_success", "session", strconv.FormatInt(u.Id, 10), "Authenticated")
 		session.Values["id"] = u.Id
 		session.Save(r, w)
 		as.nextOrIndex(w, r)
@@ -406,6 +503,9 @@ func (as *AdminServer) Login(w http.ResponseWriter, r *http.Request) {
 
 // Logout destroys the current user session
 func (as *AdminServer) Logout(w http.ResponseWriter, r *http.Request) {
+	if u, ok := ctx.Get(r, "user").(models.User); ok {
+		models.RecordRequestAudit(r, u.Id, u.Username, "logout", "session", strconv.FormatInt(u.Id, 10), "Logged out")
+	}
 	session := ctx.Get(r, "session").(*sessions.Session)
 	delete(session.Values, "id")
 	Flash(w, r, "success", "You have successfully logged out")
@@ -415,16 +515,6 @@ func (as *AdminServer) Logout(w http.ResponseWriter, r *http.Request) {
 
 // ResetPassword handles the password reset flow when a password change is
 // required either by the Gophish system or an administrator.
-//
-// This handler is meant to be used when a user is required to reset their
-// password, not just when they want to.
-//
-// This is an important distinction since in this handler we don't require
-// the user to re-enter their current password, as opposed to the flow
-// through the settings handler.
-//
-// To that end, if the user doesn't require a password change, we will
-// redirect them to the settings page.
 func (as *AdminServer) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	u := ctx.Get(r, "user").(models.User)
 	session := ctx.Get(r, "session").(*sessions.Session)
@@ -440,7 +530,7 @@ func (as *AdminServer) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet:
 		params.Flashes = session.Flashes()
 		session.Save(r, w)
-		getTemplate(w, "reset_password").ExecuteTemplate(w, "base", params)
+		renderStandaloneTemplate(w, "reset_password", params)
 		return
 	case r.Method == http.MethodPost:
 		newPassword := r.FormValue("password")
@@ -451,7 +541,7 @@ func (as *AdminServer) ResetPassword(w http.ResponseWriter, r *http.Request) {
 			params.Flashes = session.Flashes()
 			session.Save(r, w)
 			w.WriteHeader(http.StatusBadRequest)
-			getTemplate(w, "reset_password").ExecuteTemplate(w, "base", params)
+			renderStandaloneTemplate(w, "reset_password", params)
 			return
 		}
 		u.PasswordChangeRequired = false
@@ -461,28 +551,12 @@ func (as *AdminServer) ResetPassword(w http.ResponseWriter, r *http.Request) {
 			params.Flashes = session.Flashes()
 			session.Save(r, w)
 			w.WriteHeader(http.StatusInternalServerError)
-			getTemplate(w, "reset_password").ExecuteTemplate(w, "base", params)
+			renderStandaloneTemplate(w, "reset_password", params)
 			return
 		}
-		// TODO: We probably want to flash a message here that the password was
-		// changed successfully. The problem is that when the user resets their
-		// password on first use, they will see two flashes on the dashboard-
-		// one for their password reset, and one for the "no campaigns created".
-		//
-		// The solution to this is to revamp the empty page to be more useful,
-		// like a wizard or something.
+		models.RecordRequestAudit(r, u.Id, u.Username, "password_reset", "user", strconv.FormatInt(u.Id, 10), "Initial password reset completed")
 		as.nextOrIndex(w, r)
 	}
-}
-
-// TODO: Make this execute the template, too
-func getTemplate(w http.ResponseWriter, tmpl string) *template.Template {
-	templates := template.New("template")
-	_, err := templates.ParseFiles("templates/base.html", "templates/nav.html", "templates/"+tmpl+".html", "templates/flashes.html")
-	if err != nil {
-		log.Error(err)
-	}
-	return template.Must(templates, err)
 }
 
 // Flash handles the rendering flash messages

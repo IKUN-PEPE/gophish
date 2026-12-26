@@ -1,45 +1,44 @@
-# Minify client side assets (JavaScript)
-FROM node:latest AS build-js
-
-RUN npm install gulp gulp-cli -g
-
+# Stage 1: Build and minify frontend assets with esbuild
+FROM node:22-alpine AS build-assets
 WORKDIR /build
+COPY package.json ./
+COPY scripts/ ./scripts/
+COPY static/ ./static/
+RUN npm install --no-audit --no-fund && npm run build
+
+# Stage 2: Build pure-Go static binary (CGO_ENABLED=0, zero glibc/gcc dependency)
+FROM golang:1.23-alpine AS build-go
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
-RUN npm install --only=dev
-RUN gulp
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/gophish .
 
+# Stage 3: Minimal hardened runtime container
+FROM alpine:3.21
 
-# Build Golang binary
-FROM golang:1.15.2 AS build-golang
-
-WORKDIR /go/src/github.com/gophish/gophish
-COPY . .
-RUN go get -v && go build -v
-
-
-# Runtime container
-FROM debian:stable-slim
-
-RUN useradd -m -d /opt/gophish -s /bin/bash app
-
-RUN apt-get update && \
-	apt-get install --no-install-recommends -y jq libcap2-bin ca-certificates && \
-	apt-get clean && \
-	rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+RUN apk add --no-cache ca-certificates tzdata jq libcap curl && \
+    adduser -D -h /opt/gophish -s /bin/sh app
 
 WORKDIR /opt/gophish
-COPY --from=build-golang /go/src/github.com/gophish/gophish/ ./
-COPY --from=build-js /build/static/js/dist/ ./static/js/dist/
-COPY --from=build-js /build/static/css/dist/ ./static/css/dist/
-COPY --from=build-golang /go/src/github.com/gophish/gophish/config.json ./
-RUN chown app. config.json
 
-RUN setcap 'cap_net_bind_service=+ep' /opt/gophish/gophish
+COPY --from=build-go /out/gophish ./gophish
+COPY --from=build-assets /build/static/ ./static/
+COPY templates/ ./templates/
+COPY db/ ./db/
+COPY docker/run.sh ./docker/run.sh
+COPY config.json VERSION LICENSE README.md ./
+
+RUN chmod +x ./gophish ./docker/run.sh && \
+    setcap 'cap_net_bind_service=+ep' /opt/gophish/gophish && \
+    mkdir -p /opt/gophish/data && \
+    chown -R app:app /opt/gophish
 
 USER app
-RUN sed -i 's/127.0.0.1/0.0.0.0/g' config.json
-RUN touch config.json.tmp
 
-EXPOSE 3333 8080 8443 80
+EXPOSE 3333 80 443 8080
 
-CMD ["./docker/run.sh"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -kfsS https://127.0.0.1:3333/healthz >/dev/null 2>&1 || curl -fsS http://127.0.0.1:3333/healthz >/dev/null 2>&1 || exit 1
+
+ENTRYPOINT ["./docker/run.sh"]

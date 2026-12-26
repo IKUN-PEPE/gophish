@@ -1,0 +1,28 @@
+{{define "body"}}
+<div class="col-sm-9 col-sm-offset-3 col-md-10 col-md-offset-2 main">
+    <h1 class="page-header" data-i18n="API Documentation">API Documentation</h1>
+    <div id="flashes" class="row"></div>
+
+    <div class="gp-panel">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
+            <div>
+                <h4 style="margin:0 0 4px 0;" data-i18n="Authentication & OpenAPI Spec">Authentication &amp; OpenAPI Spec</h4>
+                <p style="margin:0;" data-i18n="Use Bearer Token authentication for all REST API requests.">Use Bearer Token authentication for all REST API requests.</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+                <button type="button" class="btn btn-default" id="downloadOpenApiBtn">
+                    <i class="fa fa-download"></i> <span data-i18n="Download OpenAPI JSON">Download OpenAPI JSON</span>
+                </button>
+            </div>
+        </div>
+        <div class="gp-code-block" id="curlExample" style="margin-top:14px;"></div>
+    </div>
+
+    <div id="loading">
+        <i class="fa fa-spinner fa-spin fa-4x"></i>
+    </div>
+    <div id="apiEndpointsContainer"></div>
+</div>
+{{end}} {{define "scripts"}}
+<script src="/js/dist/app/api_docs.min.js"></script>
+{{end}}

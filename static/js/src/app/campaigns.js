@@ -74,11 +74,10 @@ function launch() {
                 t('Campaign Scheduled!'),
                 t('This campaign has been scheduled for launch!'),
                 'success'
-            );
+            ).then(function () {
+                window.location = "/campaigns/" + campaign.id.toString()
+            })
         }
-        $('button:contains("OK")').on('click', function () {
-            window.location = "/campaigns/" + campaign.id.toString()
-        })
     })
 }
 
@@ -101,17 +100,18 @@ function sendTestEmail() {
         }
     }
     btnHtml = $("#sendTestModalSubmit").html()
-    $("#sendTestModalSubmit").html('<i class="fa fa-spinner fa-spin"></i> Sending')
+    var t = window.i18n ? function(k){ return window.i18n.t(k); } : function(k){ return k; };
+    $("#sendTestModalSubmit").html('<i class="fa fa-spinner fa-spin"></i> ' + t("Sending"))
     // Send the test email
     api.send_test_email(test_email_request)
         .success(function (data) {
             $("#sendTestEmailModal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-success\">\
-            <i class=\"fa fa-check-circle\"></i> Email Sent!</div>")
+            <i class=\"fa fa-check-circle\"></i> " + escapeHtml(t("Email Sent!")) + "</div>")
             $("#sendTestModalSubmit").html(btnHtml)
         })
         .error(function (data) {
             $("#sendTestEmailModal\\.flashes").empty().append("<div style=\"text-align:center\" class=\"alert alert-danger\">\
-            <i class=\"fa fa-exclamation-circle\"></i> " + data.responseJSON.message + "</div>")
+            <i class=\"fa fa-exclamation-circle\"></i> " + escapeHtml(data.responseJSON ? data.responseJSON.message : t("Error")) + "</div>")
             $("#sendTestModalSubmit").html(btnHtml)
         })
 }
@@ -156,11 +156,10 @@ function deleteCampaign(idx) {
                 (window.i18n ? window.i18n.t('Campaign Deleted!') : 'Campaign Deleted!'),
                 (window.i18n ? window.i18n.t('This campaign has been deleted!') : 'This campaign has been deleted!'),
                 'success'
-            );
+            ).then(function () {
+                location.reload()
+            })
         }
-        $('button:contains("OK")').on('click', function () {
-            location.reload()
-        })
     })
 }
 
@@ -177,7 +176,6 @@ function setupOptions() {
                     obj.title = obj.num_targets + " targets"
                     return obj
                 });
-                console.log(group_s2)
                 $("#users.form-control").select2({
                     placeholder: (window.i18n ? window.i18n.t("Select Groups") : "Select Groups"),
                     data: group_s2,

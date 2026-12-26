@@ -83,8 +83,48 @@ function save(idx) {
     }
 }
 
+function diagnoseSMTP() {
+    var t = window.i18n ? function(k){ return window.i18n.t(k); } : function(k){ return k; };
+    var payload = {
+        from_address: $("#from").val(),
+        host: $("#host").val(),
+        username: $("#username").val(),
+        password: $("#password").val(),
+        ignore_cert_errors: $("#ignore_cert_errors").prop("checked")
+    };
+    var $btn = $("#diagnoseSmtpBtn");
+    var $box = $("#smtpDiagResults");
+    var origHtml = $btn.html();
+    $btn.prop("disabled", true).html('<i class="fa fa-spinner fa-spin"></i> ' + escapeHtml(t("Testing...")));
+    $box.show().html('<div class="gp-diag-detail">' + escapeHtml(t("Running SMTP & DNS diagnostics...")) + '</div>');
+
+    api.SMTP.test_connection(payload)
+        .success(function (res) {
+            $btn.prop("disabled", false).html(origHtml);
+            var checks = (res && res.checks) ? res.checks : [];
+            var html = '';
+            $.each(checks, function (i, ck) {
+                var cls = ck.status === 'pass' ? 'label-success' : (ck.status === 'warn' ? 'label-warning' : 'label-danger');
+                var statusLabel = ck.status === 'pass' ? t('Pass') : (ck.status === 'warn' ? t('Warning') : t('Failed'));
+                var lat = ck.latency_ms ? ' (' + ck.latency_ms + 'ms)' : '';
+                html += '<div class="gp-diag-item">' +
+                    '<div><div class="gp-diag-title">' + escapeHtml(t(ck.name)) + '<span style="color:var(--gp-text-muted);font-weight:400;">' + lat + '</span></div>' +
+                    '<div class="gp-diag-detail">' + escapeHtml(ck.detail) + '</div></div>' +
+                    '<span class="label ' + cls + '">' + escapeHtml(statusLabel) + '</span>' +
+                    '</div>';
+            });
+            $box.html(html);
+        })
+        .error(function (xhr) {
+            $btn.prop("disabled", false).html(origHtml);
+            var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : t("An unexpected error occurred.");
+            $box.html('<div class="alert alert-danger" style="margin:0;">' + escapeHtml(msg) + '</div>');
+        });
+}
+
 function dismiss() {
     $("#modal\\.flashes").empty()
+    $("#smtpDiagResults").hide().empty()
     $("#name").val("")
     $("#interface_type").val("SMTP")
     $("#from").val("")
@@ -128,14 +168,13 @@ var deleteProfile = function (idx) {
     }).then(function (result) {
         if (result.value){
             Swal.fire(
-                'Sending Profile Deleted!',
-                'This sending profile has been deleted!',
+                i18n.t('Sending Profile Deleted!'),
+                i18n.t('This sending profile has been deleted!'),
                 'success'
-            );
+            ).then(function () {
+                location.reload()
+            })
         }
-        $('button:contains("OK")').on('click', function () {
-            location.reload()
-        })
     })
 }
 
@@ -153,7 +192,7 @@ function edit(idx) {
     })
     var profile = {}
     if (idx != -1) {
-        $("#profileModalLabel").text("Edit Sending Profile")
+        $("#profileModalLabel").text(i18n.t("Edit Sending Profile"))
         profile = profiles[idx]
         $("#name").val(profile.name)
         $("#interface_type").val(profile.interface_type)
@@ -166,7 +205,7 @@ function edit(idx) {
             addCustomHeader(record.key, record.value)
         });
     } else {
-        $("#profileModalLabel").text("New Sending Profile")
+        $("#profileModalLabel").text(i18n.t("New Sending Profile"))
     }
 }
 
@@ -176,7 +215,7 @@ function copy(idx) {
     })
     var profile = {}
     profile = profiles[idx]
-    $("#name").val("Copy of " + profile.name)
+    $("#name").val(i18n.t("Copy of ") + profile.name)
     $("#interface_type").val(profile.interface_type)
     $("#from").val(profile.from_address)
     $("#host").val(profile.host)
@@ -209,13 +248,13 @@ function load() {
                         escapeHtml(profile.name),
                         profile.interface_type,
                         moment(profile.modified_date).format('MMMM Do YYYY, h:mm:ss a'),
-                        "<div class='pull-right'><span data-toggle='modal' data-backdrop='static' data-target='#modal'><button class='btn btn-primary' data-toggle='tooltip' data-placement='left' title='Edit Profile' onclick='edit(" + i + ")'>\
+                        "<div class='pull-right'><span data-toggle='modal' data-backdrop='static' data-target='#modal'><button class='btn btn-primary' data-toggle='tooltip' data-placement='left' title='" + i18n.t("Edit Profile") + "' onclick='edit(" + i + ")'>\
                     <i class='fa fa-pencil'></i>\
                     </button></span>\
-		    <span data-toggle='modal' data-target='#modal'><button class='btn btn-primary' data-toggle='tooltip' data-placement='left' title='Copy Profile' onclick='copy(" + i + ")'>\
+		    <span data-toggle='modal' data-target='#modal'><button class='btn btn-primary' data-toggle='tooltip' data-placement='left' title='" + i18n.t("Copy Profile") + "' onclick='copy(" + i + ")'>\
                     <i class='fa fa-copy'></i>\
                     </button></span>\
-                    <button class='btn btn-danger' data-toggle='tooltip' data-placement='left' title='Delete Profile' onclick='deleteProfile(" + i + ")'>\
+                    <button class='btn btn-danger' data-toggle='tooltip' data-placement='left' title='" + i18n.t("Delete Profile") + "' onclick='deleteProfile(" + i + ")'>\
                     <i class='fa fa-trash-o'></i>\
                     </button></div>"
                     ])

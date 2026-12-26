@@ -155,11 +155,10 @@ function deleteCampaign() {
                 t('Campaign Deleted!'),
                 t('This campaign has been deleted!'),
                 'success'
-            );
+            ).then(function () {
+                location.href = '/campaigns'
+            })
         }
-        $('button:contains("OK")').on('click', function () {
-            location.href = '/campaigns'
-        })
     })
 }
 
@@ -201,6 +200,48 @@ function completeCampaign() {
             doPoll = false;
         }
     })
+}
+
+// Fetches and previews/downloads the Executive Security Awareness Assessment Report
+// using Authorization Bearer header (never leaks API key into URLs or browser history)
+function openExecutiveReport(format, download) {
+    if (!campaign || !campaign.id) return;
+    var lang = window.i18n ? window.i18n.getLang() : 'zh_CN';
+    var url = '/api/campaigns/' + campaign.id + '/report?format=' + encodeURIComponent(format || 'html') + '&lang=' + encodeURIComponent(lang);
+    if (download) {
+        url += '&download=1';
+    }
+    var $btn = $('#reportButton');
+    var origHtml = $btn.html();
+    $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i>');
+
+    fetch(url, {
+        headers: { 'Authorization': 'Bearer ' + user.api_key }
+    })
+        .then(function (resp) {
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            return resp.blob();
+        })
+        .then(function (blob) {
+            $btn.prop('disabled', false).html(origHtml);
+            var blobUrl = window.URL.createObjectURL(blob);
+            if (download) {
+                var ext = format === 'json' ? 'json' : 'html';
+                var a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = (campaign.name || 'campaign-' + campaign.id) + '-executive-report.' + ext;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(function () { window.URL.revokeObjectURL(blobUrl); }, 5000);
+            } else {
+                window.open(blobUrl, '_blank');
+            }
+        })
+        .catch(function (err) {
+            $btn.prop('disabled', false).html(origHtml);
+            errorFlash(err.message);
+        });
 }
 
 // Exports campaign results as a CSV file

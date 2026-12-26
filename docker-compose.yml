@@ -1,0 +1,56 @@
+services:
+  gophish:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: gophish-enterprise:0.13.0
+    container_name: gophish-enterprise
+    restart: unless-stopped
+    ports:
+      - "3333:3333"
+      - "80:80"
+      - "443:443"
+    environment:
+      # Override initial admin credentials on first boot
+      GOPHISH_INITIAL_ADMIN_PASSWORD: "${GOPHISH_INITIAL_ADMIN_PASSWORD:-}"
+      # Persistent keys keep sessions & CSRF tokens valid across restarts
+      GOPHISH_ADMIN_SESSION_KEY: "${GOPHISH_ADMIN_SESSION_KEY:-change-me-to-a-32-byte-secret}"
+      GOPHISH_ADMIN_CSRF_KEY: "${GOPHISH_ADMIN_CSRF_KEY:-change-me-to-a-32-byte-csrf-key}"
+      GOPHISH_DB_NAME: "${GOPHISH_DB_NAME:-sqlite3}"
+      GOPHISH_DB_PATH: "${GOPHISH_DB_PATH:-/opt/gophish/data/gophish.db}"
+      GOPHISH_ADMIN_CERT_PATH: "/opt/gophish/data/gophish_admin.crt"
+      GOPHISH_ADMIN_KEY_PATH: "/opt/gophish/data/gophish_admin.key"
+      GOPHISH_LOG_LEVEL: "${GOPHISH_LOG_LEVEL:-info}"
+      GOPHISH_LOG_FORMAT: "${GOPHISH_LOG_FORMAT:-json}"
+      GOPHISH_CONTACT_ADDRESS: "${GOPHISH_CONTACT_ADDRESS:-security@example.com}"
+      TZ: "${TZ:-Asia/Shanghai}"
+    volumes:
+      - gophish_data:/opt/gophish/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -kfsS https://127.0.0.1:3333/healthz || curl -fsS http://127.0.0.1:3333/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  mysql:
+    image: mysql:8.0
+    container_name: gophish-mysql
+    profiles: ["mysql"]
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-gophish_root_change_me}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-gophish}"
+      MYSQL_USER: "${MYSQL_USER:-gophish}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-gophish_change_me}"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  gophish_data:
+  mysql_data:
